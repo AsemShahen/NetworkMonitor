@@ -229,8 +229,9 @@ Network Monitor is a GPL-3.0-or-later Qt/PySide6 application for Debian and
 Ubuntu. It shows per-application traffic with Netlink, keeps monthly usage, and
 can block apps with cgroup v2 + nftables through a polkit helper. The 1.1.0
 release adds a Security & Threats tab with local heuristics and optional
-IP/file reputation checks. The source package is prepared for Debian and the
-RFS is Debian bug `1153391`. Feedback on the package and the security tab is
+IP/file reputation checks. The source package is prepared for Debian; RFS
+`1153391` was closed without sponsorship and will be revisited after building
+adoption. Feedback on the package and the security tab is
 welcome: <https://github.com/AsemShahen/NetworkMonitor>
 
 ### Ubuntu Discourse

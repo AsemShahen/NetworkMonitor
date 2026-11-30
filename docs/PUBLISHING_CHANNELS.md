@@ -13,7 +13,7 @@ Do not describe a channel as live until the responsible service accepts it.
 | AppImageHub | app catalog | published; 1.1.0 retest pending | none |
 | Signed APT/RPM repository on GitHub Pages | third-party signed repository | live; serves `v1.1.0` | none |
 | AUR | community repository | `1.1.0` files ready, not published | no AUR account yet; registration is behind an anti-bot challenge |
-| Official Debian | distribution repository | source accepted by Mentors; RFS bug `1153391` open | Debian sponsor |
+| Official Debian | distribution repository | source accepted by Mentors; RFS `1153391` closed without sponsorship; ITP `1155824` open | Revisit after adoption/track record |
 | Official Fedora | distribution repository | review bug `2568606` filed; 1.1.0 spec and SRPM attached; `fedora-review?` set | package reviewer and sponsor |
 | Snap Store | app store | name `network-monitor-desktop` reserved | choose confinement architecture and pass manual review |
 | Flathub | app store | not suitable yet | sandbox redesign and Flathub policy compliance |
@@ -51,9 +51,10 @@ The Debian source package was accepted by Debian Mentors:
 - Upload: `network-monitor 1.0.9-3`, uploaded 2026-11-08 02:07 UTC.
 - Package page: <https://mentors.debian.net/package/network-monitor/>
 - The source tree now contains a prepared `1.1.0-1` entry for the next upload.
-- Sponsor status: **needs a sponsor**.
+- Sponsor status: **not sponsored; RFS closed 2026-11-29**.
 - The package is not in the Debian archive yet.
-- RFS bug: <https://bugs.debian.org/1153391> (open, wishlist).
+- RFS bug: <https://bugs.debian.org/1153391> (closed, not sponsored).
+- ITP bug: <https://bugs.debian.org/1155824> (filed 2026-11-29).
 - The RFS email was sent from `asemshahen5@gmail.com` to
   `submit@bugs.debian.org` on 2026-11-08. See `docs/DEBIAN_RFS.md` for the
   template; the sent message is preserved in `docs/DEBIAN_RFS.eml`.
@@ -61,6 +62,12 @@ The Debian source package was accepted by Debian Mentors:
   Salsa repository. A status update was posted to the RFS as message #10 on
   2026-11-19, covering the Salsa repository, the prepared `1.1.0-1` package,
   and the 57 passing upstream tests.
+- On 2026-11-29 a Debian reviewer asked for the relevance and maturity case.
+  The response was posted as message #22, the ITP was filed as `1155824`, and
+  the `moreinfo` tag was removed. The reviewer then closed the RFS without
+  sponsorship, explaining that the project should first establish a user base
+  and a development/use track record. The ITP remains open; revisit Debian
+  after that evidence exists. Do not reopen the RFS or re-upload immediately.
 
 The Fedora review request is filed:
 
@@ -79,8 +86,9 @@ The Fedora review request is filed:
 
 ### Required user actions
 
-1. Monitor Debian RFS bug `1153391` and answer reviewer comments. A Debian
-   sponsor is still required.
+1. Debian RFS `1153391` is closed without sponsorship. Keep ITP `1155824`
+   open, build adoption and a public development/use track record, then request
+   sponsorship again. Do not reopen the closed RFS now.
 2. Monitor Fedora bug `2568606` and answer reviewer comments. A Fedora reviewer
    and sponsor are still required.
 3. Salsa re-registration succeeded with username `asemshahen` and email
@@ -88,7 +96,7 @@ The Fedora review request is filed:
    2026-11-13, and the Debian GitLab confirmation email was completed
    successfully. The account can now sign in at <https://salsa.debian.org>
    with the user's password. Salsa access does not grant Debian package upload
-   rights; the RFS still needs a Debian sponsor. A public packaging mirror is
+   rights; the RFS was closed without sponsorship. A public packaging mirror is
    available at <https://salsa.debian.org/asemshahen/network-monitor> (branch
    `main`, including `debian/`). It is a review reference, not an official
    upload; the Mentors package remains 1.0.9-3 and 1.1.0-1 has not been

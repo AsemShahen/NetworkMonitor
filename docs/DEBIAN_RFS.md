@@ -8,14 +8,20 @@ The source package `network-monitor 1.0.9-3` was accepted by
   <https://mentors.debian.net/debian/pool/main/n/network-monitor/network-monitor_1.0.9-3.dsc>
 - Uploader: `asem shahen <asemshahen5@gmail.com>`
 - Distribution: `unstable`
-- Sponsor status: **needs a sponsor**
+- Sponsor status: **not sponsored; RFS closed 2026-11-29**
 
 The package is not in the Debian archive yet. The Request for Sponsorship (RFS)
 was filed against the `sponsorship-requests` pseudo-package:
 
 - RFS bug: <https://bugs.debian.org/1153391>
-- Status: open, wishlist severity, waiting for a Debian sponsor.
+- ITP bug: <https://bugs.debian.org/1155824> (filed 2026-11-29; remains open).
+- Status: closed by the reviewer on 2026-11-29 without sponsorship.
 - Reported: 2026-11-08 02:41 UTC.
+- A Debian reviewer asked on 2026-11-29 for the relevance and maturity case.
+  A response was posted as message #22 and the `moreinfo` tag was removed.
+  The reviewer then closed the RFS, explaining that the project should first
+  establish a user base and a development/use track record. Revisit Debian
+  after that evidence exists.
 
 ## Send the RFS email
 
@@ -92,14 +98,19 @@ changes.
   <https://mentors.debian.net/debian/pool/main/n/network-monitor/network-monitor_1.0.9-3.dsc>
 - البريد: `asem shahen <asemshahen5@gmail.com>`
 - التوزيعة: `unstable`
-- حالة الرعاية: **تحتاج إلى راعٍ**
+- حالة الرعاية: **بلا راعٍ؛ أُغلق RFS في 2026-11-29**
 
 الحزمة ليست في أرشيف Debian بعد. أُرسل طلب الرعاية (RFS) إلى
 `sponsorship-requests`:
 
 - خطأ RFS: <https://bugs.debian.org/1153391>
-- الحالة: مفتوح، بأهمية wishlist، بانتظار راعٍ من Debian.
+- خطأ ITP: <https://bugs.debian.org/1155824> (فُتح في 2026-11-29؛ ما زال مفتوحًا).
+- الحالة: أُغلق بواسطة المراجع في 2026-11-29 دون رعاية.
 - تاريخ الإبلاغ: 2026-11-08 02:41 UTC.
+- طلب مراجع Debian في 2026-11-29 توضيحًا لملاءمة المشروع ونضجه، وأُرسل
+  الرد كرسالة رقم 22 وأُزيل وسم `moreinfo`. ثم أغلق المراجع RFS موضحًا أن
+  المشروع يحتاج أولًا إلى قاعدة مستخدمين وسجل تطوير واستخدام. تُعاد محاولة
+  Debian بعد توفر هذا الدليل.
 
 ## إرسال البريد
 

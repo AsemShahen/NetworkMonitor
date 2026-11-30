@@ -35,9 +35,10 @@ installations no longer try to replace themselves with a GitHub package.
 
 The Debian and Fedora packaging is prepared and passes CI, but it is **not yet
 in the official Debian or Fedora repositories**. The Debian source package is
-on Mentors and the RFS is open as Debian bug `1153391`; a sponsor is still
-required. The Fedora review request is bug `2568606` with `fedora-review?`
-requested; a reviewer and sponsor are still required. See
+on Mentors; RFS `1153391` was opened for it and was later **closed without
+sponsorship** on 2026-11-29, with a request to revisit after building adoption.
+The Fedora review request is bug `2568606` with `fedora-review?` requested; a
+reviewer and sponsor are still required. See
 `docs/PUBLISHING_CHANNELS.md` for the current status.
 
 Flathub and Snap Store publication are not part of this release. Flathub needs
@@ -133,9 +134,10 @@ Network Monitor 1.0.9 إصدار تغليف وتوزيع. لا تتغير واج
 ### حالة مهمة
 
 تغليف Debian وFedora جاهز ويجتاز CI، لكنه **ليس بعد في مستودعات Debian أو
-Fedora الرسمية**. حزمة المصدر لـDebian موجودة في Mentors وطلب RFS مفتوح برقم
-`1153391`، وما زال مطلوباً راعٍ. طلب مراجعة Fedora مفتوح برقم `2568606` وتم
-تعيين `fedora-review?`، وما زال مطلوباً مراجع وراعٍ. راجع
+Fedora الرسمية**. حزمة المصدر لـDebian موجودة في Mentors؛ وفُتح RFS برقم
+`1153391` ثم **أُغلق دون رعاية** في 2026-11-29، مع طلب إعادة المحاولة بعد بناء
+قاعدة مستخدمين. طلب مراجعة Fedora مفتوح برقم `2568606` وتم تعيين
+`fedora-review?`، وما زال مطلوباً مراجع وراعٍ. راجع
 `docs/PUBLISHING_CHANNELS_AR.md` للحالة الحالية.
 
 النشر على Flathub وSnap Store ليس جزءاً من هذا الإصدار. يحتاج Flathub إلى

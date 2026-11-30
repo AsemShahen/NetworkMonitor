@@ -97,11 +97,14 @@ The upstream release is 1.1.0, but the official distribution packages are
 still waiting for human sponsors/reviewers:
 
 - **Debian:** the Mentors source package currently in the RFS is
-  `network-monitor 1.0.9-3`; Debian bug `1153391` is awaiting a sponsor. The
-  source tree now contains a `1.1.0-1` changelog entry for the next upload.
-  The packaging `Vcs-Git` and `Vcs-Browser` fields point to the public Salsa
-  repository, and a status update was posted to the RFS as message #10 on
-  2026-11-19.
+  `network-monitor 1.0.9-3`. Debian bug `1153391` was **closed without
+  sponsorship** on 2026-11-29: the reviewer asked for evidence of adoption and
+  a development/use track record before packaging. The source tree contains a
+  `1.1.0-1` changelog entry for a future upload. The packaging `Vcs-Git` and
+  `Vcs-Browser` fields point to the public Salsa repository, and a status update
+  was posted to the RFS as message #10 on 2026-11-19. The ITP is `1155824` and
+  remains open; the relevance and maturity questions were answered in message
+  #22 on 2026-11-29.
 - **Fedora:** bug `2568606` is open with `fedora-review?` and is waiting for a
   reviewer/sponsor. The bug description and latest comment point at the 1.1.0
   spec and source RPM; the package remains blocked by `FE-NEEDSPONSOR`.
@@ -223,10 +226,13 @@ sha256sum -c SHA256SUMS
 ومراجعين بشريين:
 
 - **Debian:** حزمة المصدر الحالية في Mentors وطلب RFS هي
-  `network-monitor 1.0.9-3`؛ والخطأ `1153391` ينتظر راعيًا. تحتوي شجرة المصدر
-  الآن على مدخل changelog للإصدار `1.1.0-1` للرفع التالي. وتشير حقول
-  `Vcs-Git` و`Vcs-Browser` إلى مستودع Salsa العام، وأُضيف تحديث حالة إلى RFS
-  كرسالة رقم 10 في 2026-11-19.
+  `network-monitor 1.0.9-3`. أُغلق الخطأ `1153391` **دون رعاية** في
+  2026-11-29: طلب المراجع دليلًا على وجود مستخدمين وسجل تطوير واستخدام قبل
+  التغليف. تحتوي شجرة المصدر على مدخل changelog للإصدار `1.1.0-1` لرفع
+  مستقبلي. وتشير حقول `Vcs-Git` و`Vcs-Browser` إلى مستودع Salsa العام،
+  وأُضيف تحديث حالة إلى RFS كرسالة رقم 10 في 2026-11-19. خطأ ITP هو `1155824`
+  وما زال مفتوحًا؛ وأُجيب على أسئلة الملاءمة والنضج في الرسالة رقم 22 بتاريخ
+  2026-11-29.
 - **Fedora:** الخطأ `2568606` مفتوح مع `fedora-review?` وينتظر مراجعًا وراعيًا.
   ويشير وصف الخطأ وأحدث تعليق إلى ملف spec وحزمة المصدر 1.1.0؛ وما زالت
   الحزمة محجوبة بـ`FE-NEEDSPONSOR`.

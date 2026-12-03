@@ -89,7 +89,8 @@ sha256sum -c SHA256SUMS
 - The AUR `network-monitor-qt-bin` metadata is ready for 1.1.0, but cannot be
   pushed until an AUR account is available.
 - AppImageHub keeps the existing catalog entry and the
-  `gh-releases-zsync` update information; the 1.1.0 retest is pending.
+  `gh-releases-zsync` update information; the 1.1.0 retest passed on
+  2026-12-03 (PR `13001`).
 
 ## Official distribution status
 
@@ -217,8 +218,8 @@ sha256sum -c SHA256SUMS
 - يخدم مستودع APT/RPM الموقّع الإصدار `v1.1.0` ببصمات مطابقة.
 - بيانات AUR للحزمة `network-monitor-qt-bin` جاهزة لـ1.1.0، لكن لا يمكن
   دفعها حتى يتوفر حساب AUR.
-- يحتفظ AppImageHub بمدخله الحالي وبينات تحديث `gh-releases-zsync`؛ وإعادة
-  اختبار 1.1.0 معلّقة.
+- يحتفظ AppImageHub بمدخله الحالي وبينات تحديث `gh-releases-zsync`؛ ونجح
+  اختبار 1.1.0 في 2026-12-03 (PR `13001`).
 
 ### حالة التوزيعات الرسمية
 

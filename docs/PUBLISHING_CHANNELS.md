@@ -10,7 +10,7 @@ Do not describe a channel as live until the responsible service accepts it.
 |---|---|---|---|
 | GitHub Releases | direct release | `v1.1.0` published | none |
 | GitHub Discussions | community forum | enabled | announcement posted |
-| AppImageHub | app catalog | published; 1.1.0 retest pending | none |
+| AppImageHub | app catalog | published; 1.1.0 retest passed 2026-12-03 (PR `13001`) | none |
 | Signed APT/RPM repository on GitHub Pages | third-party signed repository | live; serves `v1.1.0` | none |
 | AUR | community repository | `1.1.0` files ready, not published | no AUR account yet; registration is behind an anti-bot challenge |
 | Official Debian | distribution repository | source accepted by Mentors; RFS `1153391` closed without sponsorship; ITP `1155824` open | Revisit after adoption/track record |

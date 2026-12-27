@@ -35,6 +35,14 @@ default behavior unchanged and explicitly TCP-only.
 - **Readable Security & Threats tables.** Both tables now keep a usable minimum
   height, the tab scrolls when the window is short, and empty results show a
   clear placeholder row instead of a blank table.
+- **Security hardening.** Configuration files and the local reputation cache
+  are created owner-only (`0600`). The updater requires detached signatures to
+  chain to the pinned primary fingerprint, validates release versions and asset
+  names, and rejects unsafe manual-update archives (absolute paths, `..`,
+  links, devices, setuid/setgid) before requesting privileges. The privileged
+  helper locates `nft` in sbin directories, validates bulk apply requests, and
+  matches rule comments literally. Dialog and label text from external data is
+  rendered as plain text.
 
 ## Limits
 
@@ -82,7 +90,7 @@ sha256sum -c SHA256SUMS
 
 ## Notes
 
-- The full automated test suite currently passes with 98 tests.
+- The full automated test suite currently passes with 113 tests.
 - Existing databases are migrated safely with new columns; historical values
   are not relabeled as UDP retroactively.
 - Documentation: see `docs/UDP_ACCOUNTING_DESIGN_AR.md`,
@@ -120,6 +128,13 @@ sha256sum -c SHA256SUMS
 - **جداول الأمان والتهديدات أوضح.** يحتفظ الجدولان بارتفاع أدنى مناسب، ويصبح
   التبويب قابلًا للتمرير عند قصر النافذة، وتعرض النتائج الفارغة رسالة واضحة
   بدل جدول فارغ.
+- **تقوية أمنية.** تُنشأ ملفات الإعدادات وذاكرة السمعة المحلية بأذونات المالك فقط
+  (`0600`). يشترط المحدّث أن ترتبط التوقيعات المنفصلة بالبصمة الأساسية المثبّتة،
+  ويتحقق من أرقام الإصدار وأسماء الأصول، ويرفض أرشيفات التحديث اليدوي غير
+  الآمنة (المسارات المطلقة و`..` والروابط والأجهزة وsetuid/setgid) قبل طلب
+  الصلاحيات. يعثر المساعد المميز على `nft` في مجلدات sbin ويتحقق من طلبات
+  التطبيق الجماعي ويطابق تعليقات القواعد حرفيًا. وتُعرض النصوص القادمة من بيانات
+  خارجية كنص عادي في النوافذ والتسميات.
 
 ## الحدود
 
@@ -146,5 +161,5 @@ sudo systemctl disable --now network-monitor-accounting.service
 
 ## الملاحظات
 
-- اجتازت الاختبارات الآلية الحالية 98 اختبارًا.
+- اجتازت الاختبارات الآلية الحالية 113 اختبارًا.
 - تُرحَّل قواعد البيانات الحالية بأمان دون إعادة وسم القيم التاريخية كـUDP.

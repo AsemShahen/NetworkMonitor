@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import socket
+import stat
 import tempfile
 import time
 import unittest
@@ -215,6 +216,42 @@ class TestSecurityStore(unittest.TestCase):
             finally:
                 store.close()
 
+    def test_database_and_sidefiles_are_private(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "security.db"
+            path.touch()
+            path.chmod(0o644)
+            store = SecurityStore(path)
+            try:
+                store.put_ip(
+                    {
+                        "ip": "1.1.1.1",
+                        "provider": "abuseipdb",
+                        "ok": True,
+                        "score": 0,
+                        "checked": time.time(),
+                    }
+                )
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+                for suffix in ("-wal", "-shm"):
+                    side = Path(str(path) + suffix)
+                    if side.exists():
+                        self.assertEqual(stat.S_IMODE(side.stat().st_mode), 0o600)
+            finally:
+                store.close()
+
+    def test_symlink_database_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "target.db"
+            target.write_bytes(b"")
+            target.chmod(0o644)
+            link = Path(tmp) / "security.db"
+            link.symlink_to(target)
+            store = SecurityStore(link)
+            self.assertIsNone(store._conn)
+            self.assertTrue(store.last_error)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+
 
 class TestFileHashing(unittest.TestCase):
     def test_sha256_file(self) -> None:
@@ -266,6 +303,58 @@ class TestHelperIPSetParsing(unittest.TestCase):
             }
         """
         self.assertEqual(module.blocked_ip_values(), ["1.2.3.4", "5.6.7.8"])
+
+
+    @staticmethod
+    def _load_helper():
+        import importlib.util
+        from importlib.machinery import SourceFileLoader
+
+        root = Path(__file__).resolve().parents[1]
+        loader = SourceFileLoader(
+            "network_monitor_helper_test2",
+            str(root / "bin" / "network-monitor-helper"),
+        )
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        module = importlib.util.module_from_spec(spec)
+        loader.exec_module(module)
+        return module
+
+    def test_find_nft_falls_back_to_sbin(self) -> None:
+        module = self._load_helper()
+        with mock.patch.object(module.shutil, "which", return_value=None), mock.patch.object(
+            module.os.path, "isfile", side_effect=lambda p: p == "/usr/sbin/nft"
+        ), mock.patch.object(module.os, "access", return_value=True):
+            self.assertEqual(module.find_nft(), "/usr/sbin/nft")
+
+    def test_apply_entries_rejects_non_list_and_invalid_items(self) -> None:
+        module = self._load_helper()
+        ok, message = module.apply_entries("not-a-list")
+        self.assertFalse(ok)
+        self.assertTrue(message)
+        ok, _ = module.apply_entries({"exe": "/bin/sh"})
+        self.assertFalse(ok)
+        module.block_app = mock.Mock(return_value=(True, ""))
+        ok, message = module.apply_entries(
+            [
+                "not-a-dict",
+                {"exe": 123},
+                {"exe": "/bin/sh", "slug": 123},
+                {"slug": "/bin/sh"},
+            ]
+        )
+        self.assertFalse(ok)
+        module.block_app.assert_not_called()
+        self.assertIn("index", message)
+
+    def test_apply_entries_accepts_valid_entries(self) -> None:
+        module = self._load_helper()
+        module.block_app = mock.Mock(return_value=(True, ""))
+        ok, _ = module.apply_entries(
+            [{"exe": "/bin/sh", "slug": "../safe-name"}]
+        )
+        self.assertTrue(ok)
+        module.block_app.assert_called_once_with("/bin/sh", "safe-name")
 
 
 class TestIPReputationClient(unittest.TestCase):
@@ -341,3 +430,21 @@ class TestConfigAndI18n(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestGuiTextSafety(unittest.TestCase):
+    def test_dynamic_labels_and_dialogs_force_plain_text(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        security = (root / "src" / "netmon" / "gui" / "security_tab.py").read_text(
+            encoding="utf-8"
+        )
+        settings = (root / "src" / "netmon" / "gui" / "settings_tab.py").read_text(
+            encoding="utf-8"
+        )
+        main = (root / "src" / "netmon" / "gui" / "main_window.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("label.setTextFormat(Qt.PlainText)", security)
+        self.assertIn("label.setTextFormat(Qt.PlainText)", settings)
+        self.assertIn("box.setTextFormat(Qt.PlainText)", main)
+        self.assertIn("_PlainMessageBox.warning(", main)
+        self.assertIn("_PlainMessageBox.question(", main)

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import stat
+import tempfile
 import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -30,12 +32,39 @@ USAGE_DB = DATA_DIR / "usage.db"
 COLLECTOR_STATUS_FILE = DATA_DIR / "collector.json"
 
 
-def _atomic_write(path: Path, data) -> None:
+def _atomic_write(path: Path, data, mode: int = 0o600) -> None:
+    """Atomically write JSON with owner-only permissions.
+
+    The configuration file may contain API keys, so the temporary file is
+    created with ``mkstemp`` (O_EXCL, mode 0600) in the destination directory
+    and then moved into place.  A pre-existing wider mode is tightened as well.
+    """
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+    )
+    tmp = Path(tmp_name)
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        os.chmod(path, mode)
+    except BaseException:
+        if fd != -1:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 class ConfigStore:
@@ -83,6 +112,11 @@ class ConfigStore:
 
     def load(self) -> None:
         if self.path.exists():
+            try:
+                if stat.S_ISREG(self.path.lstat().st_mode):
+                    os.chmod(self.path, 0o600)
+            except OSError:
+                pass
             try:
                 with open(self.path, encoding="utf-8") as f:
                     loaded = json.load(f)

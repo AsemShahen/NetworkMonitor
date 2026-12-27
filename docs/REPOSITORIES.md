@@ -19,13 +19,13 @@ The repository contains:
 older versions remain available on GitHub Releases. This keeps the Pages site
 and git history small.
 
-## Current repository packages (v1.1.0)
+## Current repository packages (v1.1.1)
 
-The repository currently serves the official `v1.1.0` release assets, so these
+The repository currently serves the official `v1.1.1` release assets, so these
 hashes match `SHA256SUMS` and the AUR source.
 
 The `v1.0.2` through `v1.0.9` releases remain available on GitHub Releases. The
-repository now serves `v1.1.0`, signed with the current key. Existing clients
+repository now serves `v1.1.1`, signed with the current key. Existing clients
 trust the previous fingerprint below and must import the new public key before
 the next `apt update` or `dnf` refresh.
 
@@ -68,7 +68,7 @@ sudo dnf clean all
 sudo dnf makecache
 ```
 
-The AUR package uses the official `v1.1.0` release `.deb`.
+The AUR package uses the official `v1.1.1` release `.deb`.
 
 ## One-time setup
 
@@ -135,8 +135,8 @@ Save. GitHub Pages will publish the repository at:
 Automatic repository publication from `.github/workflows/release.yml` is
 gated by the repository variable `PUBLISH_SIGNED_REPOSITORY=true`. The new key
 was generated on 2026-10-28; its private key and passphrase are stored locally
-and are not committed. The repository was republished with `v1.1.0` on
-2026-11-09, and both `InRelease` and `repomd.xml.asc` verify against the new
+and are not committed. The repository was republished with `v1.1.1` on
+2026-12-27, and both `InRelease` and `repomd.xml.asc` verify against the new
 fingerprint.
 
 The previous key (`4E32B2E37802A0EBF4F80C4EF75A8C4DDB4B61EE`) is

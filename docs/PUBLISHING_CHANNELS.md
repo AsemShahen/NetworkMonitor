@@ -8,20 +8,20 @@ Do not describe a channel as live until the responsible service accepts it.
 
 | Channel | Type | Status | Remaining work |
 |---|---|---|---|
-| GitHub Releases | direct release | `v1.1.0` published | none |
+| GitHub Releases | direct release | `v1.1.1` published | none |
 | GitHub Discussions | community forum | enabled | announcement posted |
-| AppImageHub | app catalog | published; 1.1.0 retest passed 2026-12-03 (PR `13001`) | none |
-| Signed APT/RPM repository on GitHub Pages | third-party signed repository | live; serves `v1.1.0` | none |
-| AUR | community repository | `1.1.0` files ready, not published | no AUR account yet; registration is behind an anti-bot challenge |
+| AppImageHub | app catalog | published; 1.1.0 retest passed 2026-12-03 (PR `13001`); 1.1.1 released | optional 1.1.1 retest |
+| Signed APT/RPM repository on GitHub Pages | third-party signed repository | live; serves `v1.1.1` | none |
+| AUR | community repository | `1.1.1` files ready, not published | no AUR account yet; registration is behind an anti-bot challenge |
 | Official Debian | distribution repository | source accepted by Mentors; RFS `1153391` closed without sponsorship; ITP `1155824` open | Revisit after adoption/track record |
-| Official Fedora | distribution repository | review bug `2568606` filed; 1.1.0 spec and SRPM attached; `fedora-review?` set | package reviewer and sponsor |
+| Official Fedora | distribution repository | review bug `2568606` filed; 1.1.0 SRPM attached; source tree now at 1.1.1; `fedora-review?` set | package reviewer and sponsor |
 | Snap Store | app store | name `network-monitor-desktop` reserved | choose confinement architecture and pass manual review |
 | Flathub | app store | not suitable yet | sandbox redesign and Flathub policy compliance |
 
 ## GitHub Discussions
 
 GitHub Discussions is enabled for release announcements and user questions.
-The 1.1.0 announcement is posted in the Announcements category:
+The 1.1.0 announcement is posted in the Announcements category (the 1.1.1 release is also published):
 
 <https://github.com/AsemShahen/NetworkMonitor/discussions/2>
 
@@ -39,7 +39,7 @@ instead of the bundled runtime:
   Fedora containers.
 
 The `distro-packages` workflow builds both packages in Debian and Fedora
-containers. The 1.1.0 main-branch run passed for both jobs after the Debian
+containers. The 1.1.1 main-branch run passed for both jobs after the Debian
 container installs `pybuild-plugin-pyproject`, including the AppStream and
 desktop-file checks. The tag run was created before that CI fix and failed only
 on the missing Debian build dependency.
@@ -50,7 +50,7 @@ The Debian source package was accepted by Debian Mentors:
 
 - Upload: `network-monitor 1.0.9-3`, uploaded 2026-11-08 02:07 UTC.
 - Package page: <https://mentors.debian.net/package/network-monitor/>
-- The source tree now contains a prepared `1.1.0-1` entry for the next upload.
+- The source tree now contains a prepared `1.1.1-1` entry for the next upload.
 - Sponsor status: **not sponsored; RFS closed 2026-11-29**.
 - The package is not in the Debian archive yet.
 - RFS bug: <https://bugs.debian.org/1153391> (closed, not sponsored).
@@ -80,7 +80,7 @@ The Fedora review request is filed:
   comment `19295882` include the 1.1.0 spec/SRPM URLs. Waiting for a Fedora
   package reviewer and sponsor.
 - `fedora-review-service` was triggered with the public source RPM URL.
-- The Fedora spec in the source tree is 1.1.0. The package remains blocked by
+- The Fedora spec in the source tree is 1.1.1 (the review bug still carries the 1.1.0 SRPM). The package remains blocked by
   `FE-NEEDSPONSOR`. The source RPM is a review artifact, not part of
   `SHA256SUMS`, and is ignored by the in-app updater.
 
@@ -99,8 +99,8 @@ The Fedora review request is filed:
    rights; the RFS was closed without sponsorship. A public packaging mirror is
    available at <https://salsa.debian.org/asemshahen/network-monitor> (branch
    `main`, including `debian/`). It is a review reference, not an official
-   upload; the Mentors package remains 1.0.9-3 and 1.1.0-1 has not been
-   uploaded.
+   upload; the Mentors package remains 1.0.9-3 and neither 1.1.0-1 nor
+   1.1.1-1 has been uploaded.
 4. AUR registration currently presents an anti-bot challenge. Create an
    account in a browser when available, then upload `packaging/aur/`.
 

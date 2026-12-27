@@ -26,13 +26,14 @@ A light/dark, bilingual (English/Arabic) desktop network monitor for Linux (Debi
 - Added separate UDP/IP download and upload counters per application, with coverage labelled **full**, **partial**, or **none** and silent polling intervals recorded as gaps instead of being attributed to an app.
 - Added an optional **UDP/QUIC accounting** switch in Settings, a service status/diagnostics panel, and `measured_scope` plus separate UDP columns in CSV export.
 - Kept the accounting cgroup tree and nftables table separate from the blocking helper, with no administrator password stored by the application.
+- Hardened configuration/cache permissions, detached GPG signature verification, manual update archive validation, privileged helper input handling, and plain-text rendering of external text in dialogs and labels.
 
 See [docs/RELEASE_NOTES_v1.1.1.md](docs/RELEASE_NOTES_v1.1.1.md) for details.
 Previous release: [docs/RELEASE_NOTES_v1.1.0.md](docs/RELEASE_NOTES_v1.1.0.md).
 
-## A visual tour of 1.1.0
+## A visual tour
 
-These screenshots come from the real 1.1.0 interface with realistic sample
+These screenshots show the real Network Monitor interface with realistic sample
 data. No real user traffic, API keys, or machine identifiers are shown.
 
 | Screenshot | What it shows |

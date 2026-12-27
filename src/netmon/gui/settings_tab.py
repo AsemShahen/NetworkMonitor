@@ -388,6 +388,8 @@ class SettingsTab(QWidget):
         root.addWidget(self.group_about)
 
         root.addStretch(1)
+        for label in self.findChildren(QLabel):
+            label.setTextFormat(Qt.PlainText)
         self.retranslate()
 
     # ------------------------------------------------------------------ helpers

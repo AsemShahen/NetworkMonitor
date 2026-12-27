@@ -10,19 +10,19 @@
 - **البريد:** <asemshahen5@gmail.com>
 - **الترخيص:** GPL-3.0-or-later
 - **المستودع:** <https://github.com/AsemShahen/NetworkMonitor>
-- **الإصدار:** <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.0>
-- **مستودع الحزم:** <https://asemshahen.github.io/NetworkMonitor/> (متاح؛ يخدم `v1.1.0` موقّعًا بالمفتاح الحالي)
+- **الإصدار:** <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
+- **مستودع الحزم:** <https://asemshahen.github.io/NetworkMonitor/> (متاح؛ يخدم `v1.1.1` موقّعًا بالمفتاح الحالي)
 - **بصمة GPG:** `D53CB321C38875CCA82128CC77EED1C545319AE8` (المفتاح السابق `4E32B2E37802A0EBF4F80C4EF75A8C4DDB4B61EE` متقاعد)
-- **AUR:** `network-monitor-qt-bin` (ملفات `1.1.0` جاهزة مع بصمة `.deb` التي بناها CI؛ لا يوجد حساب AUR بعد، والتسجيل محمي بتحدٍّ لمكافحة الروبوتات)
-- **GitHub Discussions:** الإعلانات مفعّلة؛ منشور 1.1.0 على <https://github.com/AsemShahen/NetworkMonitor/discussions/2>
-- **AppImageHub:** PR بملف واحد <https://github.com/AppImage/appimage.github.io/pull/10786> دُمج في 2026-11-02 (نجح الاختبار على `v1.0.4`؛ إعادة اختبار `v1.1.0` معلّقة؛ عولج تحذيرا v1.0.3: الثيم الداكن افتراضيًا وغياب معلومات تحديث AppImage)
+- **AUR:** `network-monitor-qt-bin` (ملفات `1.1.1` جاهزة مع بصمة `.deb` التي بناها CI؛ لا يوجد حساب AUR بعد، والتسجيل محمي بتحدٍّ لمكافحة الروبوتات)
+- **GitHub Discussions:** الإعلانات مفعّلة؛ إعلان 1.1.0 على <https://github.com/AsemShahen/NetworkMonitor/discussions/2>
+- **AppImageHub:** PR بملف واحد <https://github.com/AppImage/appimage.github.io/pull/10786> دُمج في 2026-11-02 (نجح الاختبار على `v1.0.4`؛ نجح اختبار `v1.1.0` في 2026-12-03 (PR `13001`)؛ عولج تحذيرا v1.0.3: الثيم الداكن افتراضيًا وغياب معلومات تحديث AppImage)
 - **Show HN:** أُرسل <https://news.ycombinator.com/item?id=50268737> لكنه أصبح `[dead]`؛ لا يوجد منشور حي على Hacker News.
 - **نصائح إخبارية:** أُرسلت من <asemshahen5@gmail.com> إلى `news@phoronix.com` و`contact@omgubuntu.co.uk` في 2026-11-09؛ لا يوجد رد بعد.
 - **Reddit:** منشور r/linux <https://www.reddit.com/r/linux/comments/1xhdqqs/network_monitor_perapp_bandwidth_monitor_with/> أزاله AutoModerator لأن الحساب يملك 1 من الكارما؛ ومحاولة r/linuxapps اصطدمت بحد المعدل/خطأ من Reddit، لذا لا يوجد منشور Reddit حي بعد.
 
-> الإصدار 1.1.0 هو إصدار الأمان والتهديدات. المسودات أدناه محدّثة لـ1.1.0؛
-> استخدم `docs/LAUNCH_v1.1.0.md` و`docs/LAUNCH_v1.1.0_AR.md` كعدّة إطلاق
-> كاملة لكل قناة.
+> يضيف الإصدار 1.1.1 محاسبة UDP/QUIC اختيارية ومعطّلة افتراضيًا وتقوية أمنية.
+> المسودات أدناه محدّثة لـ1.1.1؛ وتبقى عدّة الإطلاق السابقة لكل قناة في
+> `docs/LAUNCH_v1.1.0.md` و`docs/LAUNCH_v1.1.0_AR.md`.
 
 ## الوصف المختصر
 
@@ -35,7 +35,7 @@ Network Monitor تطبيق سطح مكتب ثنائي اللغة (إنجليزي
 فعلي عبر cgroup v2 وnftables من خلال مساعد محمي بـpolkit، مع قائمة حظر
 دائمة واستيراد/تصدير.
 
-يضيف الإصدار 1.1.0 تبويب **الأمان والتهديدات**. تكشف الفحوص المحلية المسارات
+يضيف الإصدار 1.1.1 محاسبة **UDP/QUIC** اختيارية ومعطّلة افتراضيًا عبر خدمة `network-monitor-accounting.service` منفصلة (cgroup v2 + nftables بدون eBPF) مع إبقاء TCP فقط هو الافتراضي، إضافة إلى تقوية أمنية. ويضم أيضًا تبويب **الأمان والتهديدات** الذي قدمه الإصدار 1.1.0. تكشف الفحوص المحلية المسارات
 التنفيذية المؤقتة ومنافذ التعدين الشائعة وارتفاعات الرفع المفاجئة. وتستخدم
 الفحوص الاختيارية مفاتيح API الخاصة بالمستخدم لسمعة عناوين IP عبر
 AbuseIPDB/VirusTotal وبصمات الملفات عبر MalwareBazaar/VirusTotal، مع ذاكرة
@@ -79,7 +79,7 @@ SQLite محلية وحظر مؤكد لعناوين IP. الفحوص المحلي
 
 **العنوان:** Network Monitor: per-app bandwidth monitor with real nftables blocking
 
-أصدرت Network Monitor 1.1.0، تطبيق سطح مكتب GPL-3.0-or-later لينكس. يعرض
+أصدرت Network Monitor 1.1.1، تطبيق سطح مكتب GPL-3.0-or-later لينكس. يعرض
 سرعات التنزيل والرفع اللحظية لكل تطبيق، والاتصالات، ومسارات الملفات
 التنفيذية، وإجماليات الجلسة، والاستهلاك الشهري واليومي. يضيف الإصدار الجديد
 تبويب **الأمان والتهديدات**: فحص محلي للمسارات المؤقتة ومنافذ التعدين
@@ -91,7 +91,7 @@ SQLite محلية، وحظر مؤكد لعناوين IP. الفحوص المحل
 بواسطة polkit، والواجهة إنجليزية/عربية مع RTL.
 
 الحزم: `.deb` و`.rpm` و`.AppImage`. المصدر وملاحظات الإصدار:
-<https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.0>
+<https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
 
 أبحث عن ملاحظات حول فحوص الأمان والتغليف وأي توزيعات/بيئات سطح مكتب تحتاج
 اختبارًا أكبر.
@@ -100,7 +100,7 @@ SQLite محلية، وحظر مؤكد لعناوين IP. الفحوص المحل
 
 **العنوان:** Per-app network monitor with blocking for Ubuntu (deb + signed repo)
 
-أصدرت Network Monitor 1.1.0 لـUbuntu/Debian. يعرض سرعة كل تطبيق ويحظر
+أصدرت Network Monitor 1.1.1 لـUbuntu/Debian. يعرض سرعة كل تطبيق ويحظر
 التطبيقات المحددة عبر cgroup v2 + nftables وpolkit. يضيف الإصدار الجديد
 تبويب **الأمان والتهديدات** مع فحص محلي، وفحص اختياري لسمعة عناوين IP عبر
 AbuseIPDB/VirusTotal، وفحص SHA-256 للملفات، وحظر مؤكد لعناوين IP. يحافظ
@@ -109,22 +109,24 @@ AbuseIPDB/VirusTotal، وفحص SHA-256 للملفات، وحظر مؤكد لع�
 Releases ومستودع APT موقّع على GitHub Pages.
 
 التعليمات ومعرض اللقطات المحدّث:
-<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية-في-110>
+<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية>
 
 ### r/Fedora
 
-**العنوان:** Network Monitor 1.1.0 RPM: per-app bandwidth, security findings, and nftables blocking
+**العنوان:** Network Monitor 1.1.1 RPM: per-app bandwidth, security findings, and nftables blocking
 
 أصدرت حزمة RPM لـFedora/RHEL لتطبيق Network Monitor، وهو مراقب استهلاك
-لكل تطبيق مع حظر فعلي عبر cgroup v2 + nftables وpolkit. يضيف الإصدار 1.1.0
-تبويب **الأمان والتهديدات** مع فحص محلي، وفحص اختياري لسمعة عناوين IP عبر
-AbuseIPDB/VirusTotal، وفحص SHA-256 للملفات، وذاكرة SQLite محلية، وحظر مؤكد
-لعناوين IP. الواجهة إنجليزية/عربية مع RTL، ويحافظ جامع الخلفية الاختياري على
+لكل تطبيق مع حظر فعلي عبر cgroup v2 + nftables وpolkit. يضيف الإصدار 1.1.1
+محاسبة **UDP/QUIC** اختيارية ومعطّلة افتراضيًا عبر خدمة systemd منفصلة
+(cgroup v2 + nftables بدون eBPF) وتقوية أمنية، ويضم تبويب **الأمان والتهديدات**
+مع فحص محلي، وفحص اختياري لسمعة عناوين IP عبر AbuseIPDB/VirusTotal، وفحص
+SHA-256 للملفات، وذاكرة SQLite محلية، وحظر مؤكد لعناوين IP. الواجهة
+إنجليزية/عربية مع RTL، ويحافظ جامع الخلفية الاختياري على
 تحديث الاستهلاك أثناء إغلاق التطبيق، ويتحقق المحدّث الداخلي من البصمات
 الموقّعة قبل التثبيت. حزمة مصدر مراجعة Fedora مرفقة بالإصدار للخطأ `2568606`.
 
-RPM: <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.0>
-حزمة المصدر: <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.0/network-monitor-1.1.0-1.fc45.src.rpm>
+RPM: <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
+حزمة المصدر: <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.1/network-monitor-1.1.1-1.fc45.src.rpm>
 مستودع RPM موقّع: <https://asemshahen.github.io/NetworkMonitor/>
 
 أرحّب بملاحظات حول تغليف Fedora وسلوك SELinux/nftables.
@@ -146,9 +148,9 @@ AUR: `yay -S network-monitor-qt-bin` (بعد القبول)
 
 **العنوان:** مراقب الشبكة: راقب استهلاك كل تطبيق واحظره على لينكس
 
-أصدرت Network Monitor 1.1.0، تطبيقًا مفتوح المصدر (GPL-3.0-or-later)
+أصدرت Network Monitor 1.1.1، تطبيقًا مفتوح المصدر (GPL-3.0-or-later)
 لمراقبة سرعة التنزيل والرفع لكل تطبيق على لينكس، مع حظر فعلي عبر cgroup v2
-وnftables ومصادقة polkit. يضيف الإصدار الجديد تبويب **الأمان والتهديدات**:
+وnftables ومصادقة polkit. يضيف الإصدار 1.1.1 محاسبة UDP/QUIC اختيارية ومعطّلة افتراضيًا عبر خدمة systemd منفصلة (cgroup v2 + nftables بدون eBPF) وتقوية أمنية، مع تبويب **الأمان والتهديدات**:
 فحص محلي للمسارات المؤقتة ومنافذ التعدين وارتفاعات الرفع، وفحص اختياري لسمعة
 عناوين IP عبر AbuseIPDB/VirusTotal وبصمات SHA-256 عبر MalwareBazaar/VirusTotal
 بمفاتيح API الخاصة بك، وذاكرة SQLite محلية، وحظر مؤكد لعناوين IP. الواجهة
@@ -156,7 +158,7 @@ AUR: `yay -S network-monitor-qt-bin` (بعد القبول)
 
 الحزم: `.deb` و`.rpm` و`.AppImage`، ومستودع APT/RPM موقّع.
 المصدر والتنزيل:
-<https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.0>
+<https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
 
 يسعدني اختباركم على توزيعاتكم، خصوصًا Fedora وArch وopenSUSE.
 
@@ -171,20 +173,21 @@ AUR: `yay -S network-monitor-qt-bin` (بعد القبول)
 - Fedora Magazine: <https://fedoramagazine.org/contribute/>
 - Ubuntu Discourse: <https://discourse.ubuntu.com/>
 
-**الموضوع المقترح:** `Network Monitor 1.1.0: per-app bandwidth, security findings, and nftables blocking for Linux`
+**الموضوع المقترح:** `Network Monitor 1.1.1: per-app bandwidth, security findings, and nftables blocking for Linux`
 
 **النص المقترح:**
 
-> Network Monitor 1.1.0 تطبيق سطح مكتب GPL-3.0-or-later لينكس يعرض سرعة
+> Network Monitor 1.1.1 تطبيق سطح مكتب GPL-3.0-or-later لينكس يعرض سرعة
 > التنزيل والرفع اللحظية لكل تطبيق، ويحظر التطبيقات المحددة عبر cgroup v2 +
-> nftables من خلال مساعد polkit. يضيف تبويب الأمان والتهديدات فحصًا محليًا
-> للمسارات المؤقتة ومنافذ التعدين وارتفاعات الرفع، وفحصًا اختياريًا لسمعة
-> عناوين IP عبر AbuseIPDB/VirusTotal وSHA-256 للملفات عبر
-> MalwareBazaar/VirusTotal، وذاكرة SQLite محلية، وحظرًا مؤكدًا لعناوين IP.
-> يحافظ جامع الخلفية الاختياري على تحديث الاستهلاك أثناء إغلاق التطبيق.
-> يتوفر كـ`.deb` و`.rpm` و`.AppImage`، وله مستودع APT/RPM موقّع وواجهة
-> إنجليزية/عربية مع RTL. لقطات الشاشة وملاحظات الإصدار:
-> <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.0>
+> nftables من خلال مساعد polkit. يضيف الإصدار 1.1.1 محاسبة UDP/QUIC اختيارية
+> ومعطّلة افتراضيًا عبر خدمة systemd منفصلة (cgroup v2 + nftables بدون eBPF)
+> وتقوية أمنية. ويضيف تبويب الأمان والتهديدات فحصًا محليًا للمسارات المؤقتة
+> ومنافذ التعدين وارتفاعات الرفع، وفحصًا اختياريًا لسمعة عناوين IP عبر
+> AbuseIPDB/VirusTotal وSHA-256 للملفات عبر MalwareBazaar/VirusTotal، وذاكرة
+> SQLite محلية، وحظرًا مؤكدًا لعناوين IP. يحافظ جامع الخلفية الاختياري على
+> تحديث الاستهلاك أثناء إغلاق التطبيق. يتوفر كـ`.deb` و`.rpm` و`.AppImage`،
+> وله مستودع APT/RPM موقّع وواجهة إنجليزية/عربية مع RTL. ملاحظات الإصدار:
+> <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
 
 ## SEO
 
@@ -224,7 +227,8 @@ AUR: `yay -S network-monitor-qt-bin` (بعد القبول)
 - [ ] دفع حزمة AUR `network-monitor-qt-bin` وظهورها (متوقف: لا يوجد حساب AUR بعد؛ التسجيل يعرض تحديًا لمكافحة الروبوتات).
 - [x] فتح PR في AppImageHub (ملف واحد فقط)، ونجح الاختبار، ودُمج في 2026-11-02.
 - [x] نجاح اختبار AppImageHub على `v1.0.4` (v1.0.1 بلا `libxkbcommon-x11`؛ v1.0.2 بمرجع glibc 2.38؛ v1.0.3 مبني على Ubuntu 22.04؛ v1.0.4 يعالج الثيم الداكن الافتراضي ويضيف معلومات تحديث `.zsync`).
-- [ ] إعادة اختبار AppImage الخاص بـ`v1.1.0` على AppImageHub بعد تغييرات الأمان والتهديدات واللقطات.
+- [x] نجح اختبار AppImageHub على `v1.1.0` (2026-12-03، PR `13001`).
+- [ ] إعادة اختبار AppImage الخاص بـ`v1.1.1` على AppImageHub بعد تغييرات محاسبة UDP والأمان.
 - [x] ظهور لقطات README على GitHub.
 - [x] ذكر المستودع الموقّع وحالة AUR وAppImageHub في ملاحظات الإصدار.
 - [x] نشر Show HN: <https://news.ycombinator.com/item?id=50268737>

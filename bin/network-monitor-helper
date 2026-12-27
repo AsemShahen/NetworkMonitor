@@ -25,7 +25,24 @@ import sys
 
 CGROUP_ROOT = "/sys/fs/cgroup"
 CGROUP_BASE = os.path.join(CGROUP_ROOT, "network-monitor")
-NFT = shutil.which("nft")
+
+# pkexec and non-login shells may omit /usr/sbin from PATH even though nft(8)
+# lives there on Debian/Ubuntu/Fedora and Arch.  Check the usual directories
+# explicitly before treating nftables as unavailable.
+_NFT_CANDIDATES = ("/usr/sbin/nft", "/sbin/nft", "/usr/bin/nft", "/bin/nft")
+
+
+def find_nft() -> str | None:
+    found = shutil.which("nft")
+    if found:
+        return found
+    for candidate in _NFT_CANDIDATES:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+NFT = find_nft()
 TABLE = "network_monitor"
 IP_SETS = {"ipv4": "blocked_ips4", "ipv6": "blocked_ips6"}
 
@@ -193,7 +210,7 @@ def rule_comment(slug: str, chain: str) -> str:
 
 def ensure_rule(chain: str, slug: str) -> tuple[bool, str]:
     comment = rule_comment(slug, chain)
-    if comment in list_chain(chain):
+    if re.search(r'comment\s+"' + re.escape(comment) + r'"', list_chain(chain)):
         return True, ""
     cg_path = f"network-monitor/{slug}"
     rc, _, err = run([
@@ -209,8 +226,9 @@ def ensure_rule(chain: str, slug: str) -> tuple[bool, str]:
 def delete_rule(chain: str, slug: str) -> None:
     comment = rule_comment(slug, chain)
     listing = list_chain(chain)
+    pattern = re.compile(r'comment\s+"' + re.escape(comment) + r'"')
     for line in listing.splitlines():
-        if comment in line:
+        if pattern.search(line):
             m = re.search(r"handle\s+(\d+)", line)
             if m:
                 run([NFT, "delete", "rule", "inet", TABLE, chain, "handle", m.group(1)])
@@ -268,6 +286,7 @@ def block_app(exe: str, slug: str) -> tuple[bool, str]:
 
 
 def unblock_app(exe: str, slug: str) -> tuple[bool, str]:
+    slug = sanitize(slug or exe)
     if NFT:
         for chain in CHAINS:
             delete_rule(chain, slug)
@@ -288,13 +307,28 @@ def unblock_app(exe: str, slug: str) -> tuple[bool, str]:
     return True, t("Unblocked.", "تم إلغاء الحظر.")
 
 
-def apply_entries(entries: list[dict]) -> tuple[bool, str]:
+def apply_entries(entries: object) -> tuple[bool, str]:
+    if not isinstance(entries, list):
+        return False, t("The entries field must be a list.", "يجب أن يكون حقل entries قائمة.")
     if not entries:
         return True, t("No applications are blocked.", "لا توجد تطبيقات محظورة.")
+    if len(entries) > 5000:
+        return False, t("Too many block entries.", "عدد عناصر الحظر كبير جداً.")
     errors: list[str] = []
-    for entry in entries:
-        exe = str(entry.get("exe") or "")
-        slug = sanitize(str(entry.get("slug") or exe))
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            errors.append(t(f"Invalid entry at index {index}.", f"عنصر غير صالح عند الفهرس {index}."))
+            continue
+        exe_value = entry.get("exe")
+        if not isinstance(exe_value, str) or not exe_value:
+            errors.append(t(f"Invalid executable path at index {index}.", f"مسار تنفيذ غير صالح عند الفهرس {index}."))
+            continue
+        slug_value = entry.get("slug")
+        if slug_value is not None and not isinstance(slug_value, str):
+            errors.append(f"{exe_value}: " + t("Invalid slug.", "معرّف غير صالح."))
+            continue
+        exe = exe_value
+        slug = sanitize(str(slug_value or exe))
         ok, err = block_app(exe, slug)
         if not ok:
             errors.append(f"{exe}: {err}")
@@ -346,7 +380,7 @@ def main() -> int:
             ok, msg = unblock_app(exe, sanitize(exe))
             emit(ok, message=msg, error=None if ok else msg)
         elif op == "apply":
-            ok, msg = apply_entries(list(req.get("entries") or []))
+            ok, msg = apply_entries(req.get("entries"))
             emit(ok, message=msg, error=None if ok else msg)
         elif op == "block_ip":
             ok, msg = block_ip(str(req.get("ip") or ""))

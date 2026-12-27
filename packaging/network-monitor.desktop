@@ -2,14 +2,14 @@
 Type=Application
 Name=Network Monitor
 Name[ar]=مراقب الشبكة
-Comment=Per-application network monitor with blocking
-Comment[ar]=مراقب حركة الإنترنت لكل تطبيق مع إمكانية الحظر
+Comment=Netlink-based per-application network monitor with usage and blocking
+Comment[ar]=مراقب حركة الإنترنت لكل تطبيق عبر Netlink مع استهلاك وإمكانية الحظر
 GenericName=Network Monitor
 GenericName[en_US]=Network Monitor
 Exec=network-monitor
 Icon=network-monitor
 Terminal=false
-Categories=Network;Monitor;Security;
+Categories=System;Monitor;Security;
 Keywords=network;bandwidth;firewall;monitor;شبكة;حظر;
 StartupNotify=true
 StartupWMClass=network-monitor

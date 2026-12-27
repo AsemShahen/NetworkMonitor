@@ -8,7 +8,9 @@ the GUI and the reputation worker threads.
 """
 
 import json
+import os
 import sqlite3
+import stat
 import threading
 import time
 from pathlib import Path
@@ -28,6 +30,15 @@ class SecurityStore:
         self._conn: sqlite3.Connection | None = None
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
+            if self.path.is_symlink():
+                raise OSError("refusing symbolic link database path")
+            flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(str(self.path), flags, 0o600)
+            try:
+                os.fchmod(fd, 0o600)
+            finally:
+                os.close(fd)
+            self._restrict_permissions()
             self._conn = sqlite3.connect(
                 str(self.path),
                 timeout=5.0,
@@ -73,6 +84,7 @@ class SecurityStore:
                     """
                 )
                 self._conn.commit()
+                self._restrict_permissions()
         except (OSError, sqlite3.Error) as exc:
             self.last_error = str(exc)
             if self._conn is not None:
@@ -81,6 +93,20 @@ class SecurityStore:
                 except sqlite3.Error:
                     pass
                 self._conn = None
+
+    def _restrict_permissions(self) -> None:
+        """Keep the reputation cache and its SQLite side files owner-only."""
+
+        for candidate in (
+            self.path,
+            Path(str(self.path) + "-wal"),
+            Path(str(self.path) + "-shm"),
+        ):
+            try:
+                if stat.S_ISREG(candidate.lstat().st_mode):
+                    os.chmod(candidate, 0o600)
+            except OSError:
+                continue
 
     # ------------------------------------------------------------------ IP cache
     def get_ip(self, ip: str, provider: str, max_age: float = IP_CACHE_SECONDS) -> dict | None:

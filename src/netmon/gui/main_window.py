@@ -49,6 +49,59 @@ from .widgets import Badge, StatCard
 from .worker import Worker
 
 
+class _PlainMessageBox:
+    """QMessageBox facade that always renders message text as plain text.
+
+    Update errors, file paths, and application names can come from remote
+    metadata or the filesystem; treating them as HTML would allow unexpected
+    markup or link injection in dialogs.
+    """
+
+    Yes = QMessageBox.Yes
+    No = QMessageBox.No
+    Ok = QMessageBox.Ok
+    NoButton = QMessageBox.NoButton
+
+    @staticmethod
+    def _run(parent, icon, title, text, buttons, default):
+        box = QMessageBox(parent)
+        box.setIcon(icon)
+        box.setWindowTitle(str(title))
+        box.setTextFormat(Qt.PlainText)
+        box.setText(str(text))
+        box.setStandardButtons(buttons)
+        if default is not None:
+            box.setDefaultButton(default)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is None:
+            return QMessageBox.NoButton
+        return box.standardButton(clicked)
+
+    @classmethod
+    def information(cls, parent, title, text, buttons=QMessageBox.Ok, default=None):
+        return cls._run(parent, QMessageBox.Information, title, text, buttons, default)
+
+    @classmethod
+    def warning(cls, parent, title, text, buttons=QMessageBox.Ok, default=None):
+        return cls._run(parent, QMessageBox.Warning, title, text, buttons, default)
+
+    @classmethod
+    def critical(cls, parent, title, text, buttons=QMessageBox.Ok, default=None):
+        return cls._run(parent, QMessageBox.Critical, title, text, buttons, default)
+
+    @classmethod
+    def question(
+        cls,
+        parent,
+        title,
+        text,
+        buttons=QMessageBox.Yes | QMessageBox.No,
+        default=QMessageBox.No,
+    ):
+        return cls._run(parent, QMessageBox.Question, title, text, buttons, default)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, controller):
         super().__init__()
@@ -606,7 +659,7 @@ class MainWindow(QMainWindow):
             return
         exe = row.get("exe") or ""
         if not exe:
-            QMessageBox.warning(
+            _PlainMessageBox.warning(
                 self,
                 tr("action.block_title"),
                 tr("action.block_no_path"),
@@ -614,14 +667,14 @@ class MainWindow(QMainWindow):
             return
         name = row.get("name") or os.path.basename(exe)
         if self.controller.config.get("confirm_block", True):
-            reply = QMessageBox.question(
+            reply = _PlainMessageBox.question(
                 self,
                 tr("action.confirm_block_title"),
                 tr("action.confirm_block", name=name, exe=exe),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                _PlainMessageBox.Yes | _PlainMessageBox.No,
+                _PlainMessageBox.No,
             )
-            if reply != QMessageBox.Yes:
+            if reply != _PlainMessageBox.Yes:
                 return
         self.status.showMessage(tr("action.blocking", name=name))
         self._run_action(lambda: self.controller.block(exe, name), tr("action.block_success"))
@@ -673,10 +726,10 @@ class MainWindow(QMainWindow):
             return
         if ok:
             self.status.showMessage(success_msg)
-            QMessageBox.information(self, tr("action.done_title"), message or success_msg)
+            _PlainMessageBox.information(self, tr("action.done_title"), message or success_msg)
         else:
             self.status.showMessage(tr("action.failed", message=message or tr("action.unknown_error")))
-            QMessageBox.warning(
+            _PlainMessageBox.warning(
                 self, tr("action.failed_title"), message or tr("action.unknown_error")
             )
         self._update_blocked_tab()
@@ -777,7 +830,7 @@ class MainWindow(QMainWindow):
         provider = str(self.controller.config.get("security_ip_provider", "abuseipdb"))
         api_key = self._security_key(provider)
         if not api_key:
-            QMessageBox.information(
+            _PlainMessageBox.information(
                 self,
                 tr("security.no_key_title"),
                 tr("security.no_key_body"),
@@ -819,7 +872,7 @@ class MainWindow(QMainWindow):
 
     def _start_hash_check(self, path: str, name: str = "") -> None:
         if not path:
-            QMessageBox.warning(
+            _PlainMessageBox.warning(
                 self,
                 tr("security.hash_failed_title"),
                 tr("error.no_exe_short"),
@@ -837,7 +890,7 @@ class MainWindow(QMainWindow):
                 self.controller.config.get("security_virustotal_key", "") or ""
             )
             if not api_key:
-                QMessageBox.information(
+                _PlainMessageBox.information(
                     self,
                     tr("security.no_key_title"),
                     tr("security.no_key_body"),
@@ -867,7 +920,7 @@ class MainWindow(QMainWindow):
                 str(data.get("error_key") or "security.error.network"),
                 **dict(data.get("error_args") or {}),
             )
-            QMessageBox.warning(self, tr("security.hash_failed_title"), message)
+            _PlainMessageBox.warning(self, tr("security.hash_failed_title"), message)
             return
         if data.get("malicious"):
             message = tr(
@@ -876,13 +929,13 @@ class MainWindow(QMainWindow):
                 detections=int(data.get("detections") or 0),
                 total=int(data.get("total") or 0),
             )
-            QMessageBox.warning(self, tr("security.hash_title"), message)
+            _PlainMessageBox.warning(self, tr("security.hash_title"), message)
         else:
             message = tr(
                 "security.hash.safe",
                 path=short_path(str(data.get("path") or ""), 80),
             )
-            QMessageBox.information(self, tr("security.hash_title"), message)
+            _PlainMessageBox.information(self, tr("security.hash_title"), message)
         self.status.showMessage(message)
 
     def _on_hash_finished(self) -> None:
@@ -890,10 +943,10 @@ class MainWindow(QMainWindow):
 
     def _block_app_from_security(self, exe: str, name: str) -> None:
         if not exe:
-            QMessageBox.warning(self, tr("action.block_title"), tr("action.block_no_path"))
+            _PlainMessageBox.warning(self, tr("action.block_title"), tr("action.block_no_path"))
             return
         if self.controller.config.get("confirm_block", True):
-            reply = QMessageBox.question(
+            reply = _PlainMessageBox.question(
                 self,
                 tr("security.block_title"),
                 tr(
@@ -901,10 +954,10 @@ class MainWindow(QMainWindow):
                     name=name or os.path.basename(exe),
                     exe=exe,
                 ),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                _PlainMessageBox.Yes | _PlainMessageBox.No,
+                _PlainMessageBox.No,
             )
-            if reply != QMessageBox.Yes:
+            if reply != _PlainMessageBox.Yes:
                 return
         self.status.showMessage(
             tr("action.blocking", name=name or os.path.basename(exe))
@@ -920,14 +973,14 @@ class MainWindow(QMainWindow):
         if self.controller.security_store.is_blocked_ip(ip):
             self.status.showMessage(tr("security.status.blocked_ip", ip=ip))
             return
-        reply = QMessageBox.question(
+        reply = _PlainMessageBox.question(
             self,
             tr("security.confirm_block_ip_title"),
             tr("security.confirm_block_ip", ip=ip),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            _PlainMessageBox.Yes | _PlainMessageBox.No,
+            _PlainMessageBox.No,
         )
-        if reply != QMessageBox.Yes:
+        if reply != _PlainMessageBox.Yes:
             return
         self.status.showMessage(
             tr("action.blocking", name=ip)
@@ -946,14 +999,14 @@ class MainWindow(QMainWindow):
         )
 
     def _clear_security_alerts(self) -> None:
-        reply = QMessageBox.question(
+        reply = _PlainMessageBox.question(
             self,
             tr("security.clear_confirm_title"),
             tr("security.clear_confirm"),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            _PlainMessageBox.Yes | _PlainMessageBox.No,
+            _PlainMessageBox.No,
         )
-        if reply != QMessageBox.Yes:
+        if reply != _PlainMessageBox.Yes:
             return
         self.controller.clear_security_history()
         if isinstance(self._last_summary, dict):
@@ -989,7 +1042,7 @@ class MainWindow(QMainWindow):
             Path(path).write_text("، ".join(names), encoding="utf-8")
             self.status.showMessage(tr("export.done", path=path, count=len(names)))
         except OSError as exc:
-            QMessageBox.warning(self, tr("export.failed_title"), str(exc))
+            _PlainMessageBox.warning(self, tr("export.failed_title"), str(exc))
 
     def _export_blocklist(self) -> None:
         default = str(Path.home() / "blocklist-backup.json")
@@ -1002,7 +1055,7 @@ class MainWindow(QMainWindow):
             self.controller.blocklist.export_to(Path(path))
             self.status.showMessage(tr("export.blocklist_done"))
         except OSError as exc:
-            QMessageBox.warning(self, tr("export.failed_title"), str(exc))
+            _PlainMessageBox.warning(self, tr("export.failed_title"), str(exc))
 
     def _import_blocklist(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -1013,11 +1066,11 @@ class MainWindow(QMainWindow):
         try:
             count = self.controller.blocklist.import_from(Path(path))
             self._update_blocked_tab()
-            QMessageBox.information(
+            _PlainMessageBox.information(
                 self, tr("import.done_title"), tr("import.done", count=count)
             )
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, tr("import.failed_title"), str(exc))
+            _PlainMessageBox.warning(self, tr("import.failed_title"), str(exc))
 
     # ---------------------------------------------------------------- updates
     def _check_updates(self) -> None:
@@ -1051,7 +1104,7 @@ class MainWindow(QMainWindow):
             message = tr("update.distro_managed", version=info.version)
             self.settings_tab.set_update_status(message, busy=False)
             self.status.showMessage(message)
-            QMessageBox.information(
+            _PlainMessageBox.information(
                 self,
                 tr("update.available_title"),
                 message,
@@ -1062,7 +1115,7 @@ class MainWindow(QMainWindow):
         self.settings_tab.set_update_status(
             tr("update.available", version=info.version), busy=False
         )
-        answer = QMessageBox.question(
+        answer = _PlainMessageBox.question(
             self,
             tr("update.available_title"),
             tr(
@@ -1070,10 +1123,10 @@ class MainWindow(QMainWindow):
                 version=info.version,
                 type=kind,
             ),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.Yes,
+            _PlainMessageBox.Yes | _PlainMessageBox.No,
+            _PlainMessageBox.Yes,
         )
-        if answer == QMessageBox.Yes:
+        if answer == _PlainMessageBox.Yes:
             self._install_update(info)
 
     def _install_update(self, info) -> None:
@@ -1097,7 +1150,7 @@ class MainWindow(QMainWindow):
         if ok:
             self.settings_tab.set_update_status(message, busy=False)
             self.status.showMessage(message)
-            QMessageBox.information(
+            _PlainMessageBox.information(
                 self,
                 tr("update.done_title"),
                 tr("update.done_body", message=message),
@@ -1106,18 +1159,18 @@ class MainWindow(QMainWindow):
             text = tr("update.failed", message=message)
             self.settings_tab.set_update_status(text, busy=False)
             self.status.showMessage(text)
-            QMessageBox.warning(self, tr("update.failed_title"), message)
+            _PlainMessageBox.warning(self, tr("update.failed_title"), message)
 
     # ---------------------------------------------------------------- settings
     def _reset_totals(self) -> None:
-        reply = QMessageBox.question(
+        reply = _PlainMessageBox.question(
             self,
             tr("reset.title"),
             tr("reset.question"),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            _PlainMessageBox.Yes | _PlainMessageBox.No,
+            _PlainMessageBox.No,
         )
-        if reply == QMessageBox.Yes:
+        if reply == _PlainMessageBox.Yes:
             self.controller.reset_totals()
             self.chart_live.clear()
             self.chart_full.clear()
@@ -1267,7 +1320,7 @@ class MainWindow(QMainWindow):
             self.settings_tab.set_collector_status("error", error=tr("collector.lock_failed"))
         if not silent:
             message = reason if acquired else tr("collector.lock_failed")
-            QMessageBox.warning(
+            _PlainMessageBox.warning(
                 self,
                 tr("collector.failed_title"),
                 tr("collector.failed", message=message),
@@ -1299,7 +1352,7 @@ class MainWindow(QMainWindow):
                     self.settings_tab.set_collector_status(
                         "error", error=tr("collector.status.unavailable")
                     )
-                    QMessageBox.warning(
+                    _PlainMessageBox.warning(
                         self,
                         tr("collector.failed_title"),
                         tr("collector.failed", message=tr("collector.status.unavailable")),
@@ -1315,7 +1368,7 @@ class MainWindow(QMainWindow):
                     self.controller.config.set("background_collector", True)
                     self._set_background_checkbox(True)
                     self.settings_tab.set_collector_status("error", error=str(exc))
-                    QMessageBox.warning(
+                    _PlainMessageBox.warning(
                         self,
                         tr("collector.failed_title"),
                         tr("collector.failed", message=str(exc)),
@@ -1331,7 +1384,7 @@ class MainWindow(QMainWindow):
                     self.settings_tab.set_collector_status(
                         "error", error=tr("collector.lock_failed")
                     )
-                    QMessageBox.warning(
+                    _PlainMessageBox.warning(
                         self,
                         tr("collector.failed_title"),
                         tr("collector.failed", message=tr("collector.lock_failed")),
@@ -1362,7 +1415,7 @@ class MainWindow(QMainWindow):
         try:
             path = install_autostart(bool(value))
         except OSError as exc:
-            QMessageBox.warning(self, tr("autostart.disabled"), str(exc))
+            _PlainMessageBox.warning(self, tr("autostart.disabled"), str(exc))
             return
         if value:
             self.status.showMessage(tr("autostart.enabled", path=path))
@@ -1373,20 +1426,20 @@ class MainWindow(QMainWindow):
         self.controller.config.set("minimize_to_tray", bool(value))
 
     def _reset_usage(self, month: str) -> None:
-        reply = QMessageBox.question(
+        reply = _PlainMessageBox.question(
             self,
             tr("usage.reset_title"),
             tr("usage.reset_question", month=month),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            _PlainMessageBox.Yes | _PlainMessageBox.No,
+            _PlainMessageBox.No,
         )
-        if reply != QMessageBox.Yes:
+        if reply != _PlainMessageBox.Yes:
             return
         if self.controller.usage.is_writer:
             self.controller.reset_usage_month(month)
         else:
             if not self._collector_enabled() or not collector_service.available():
-                QMessageBox.warning(
+                _PlainMessageBox.warning(
                     self,
                     tr("collector.failed_title"),
                     tr("collector.failed", message=tr("collector.lock_failed")),
@@ -1424,4 +1477,4 @@ class MainWindow(QMainWindow):
             count = self.controller.export_usage(Path(path), month)
             self.status.showMessage(tr("usage.export_done", path=path, count=count))
         except OSError as exc:
-            QMessageBox.warning(self, tr("export.failed_title"), str(exc))
+            _PlainMessageBox.warning(self, tr("export.failed_title"), str(exc))

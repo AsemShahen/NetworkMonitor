@@ -42,8 +42,12 @@ repository and tests the newest AppImage from its GitHub Releases page.
 - Since 1.1.0 the AppImage includes the **Security & Threats** tab: local
   heuristics, optional IP/file reputation through the user's own API keys,
   local SQLite caching, and confirmed IP blocking through the existing helper.
-  The refreshed 1.1.0 screenshot gallery starts at
-  <https://github.com/AsemShahen/NetworkMonitor#a-visual-tour-of-110>.
+  The screenshot gallery starts at
+  <https://github.com/AsemShahen/NetworkMonitor#a-visual-tour>.
+- Since 1.1.1 the AppImage includes optional, disabled-by-default UDP/QUIC
+  accounting through the separate `network-monitor-accounting.service` (cgroup
+  v2 + nftables, no eBPF). TCP-only remains the default until both the service
+  and the in-app setting are enabled.
 - The AppImage targets glibc 2.34+; the oldest supported Ubuntu LTS is newer
   than that, so it should pass the glibc check.
 - Prefer the repository URL over a direct `.AppImage` URL. Use the direct URL

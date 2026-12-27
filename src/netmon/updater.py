@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 from dataclasses import dataclass, field
@@ -39,6 +40,11 @@ MANUAL_TARGET = Path("/opt/network-monitor")
 DISTRO_MARKER = Path("/usr/share/network-monitor/distro-managed")
 EXPECTED_FINGERPRINT = "D53CB321C38875CCA82128CC77EED1C545319AE8"
 PUBLIC_KEY_PATH = Path(__file__).resolve().parent / "resources" / "network-monitor-public.asc"
+
+_VERSION_RE = re.compile(r"[0-9]+(?:\.[0-9]+){1,3}")
+_ASSET_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
+_MAX_ARCHIVE_MEMBERS = 100_000
+_MAX_ARCHIVE_BYTES = 8 * 1024 * 1024 * 1024
 
 ProgressCallback = Callable[[str, int | None], None]
 
@@ -404,6 +410,25 @@ def _key_fingerprints(gpg: str, environment: dict[str, str]) -> set[str]:
     return fingerprints
 
 
+def _valid_detached_signature(status_output: str, fingerprints: set[str]) -> bool:
+    """Return whether ``gpg --status-fd=1`` output is signed by the trusted key."""
+
+    expected = EXPECTED_FINGERPRINT.upper()
+    for line in str(status_output or "").splitlines():
+        if not line.startswith("[GNUPG:] VALIDSIG "):
+            continue
+        fields = line.split()
+        if len(fields) < 3:
+            continue
+        signing_fingerprint = fields[2].upper()
+        primary_fingerprint = (
+            fields[11].upper() if len(fields) >= 12 and fields[11] else signing_fingerprint
+        )
+        if signing_fingerprint in fingerprints and primary_fingerprint == expected:
+            return True
+    return False
+
+
 def verify_checksums(checksums_path: Path, signature_path: Path) -> None:
     """Verify ``SHA256SUMS.asc`` using the embedded public key."""
 
@@ -453,14 +478,7 @@ def verify_checksums(checksums_path: Path, signature_path: Path) -> None:
             )
             if verified.returncode != 0:
                 raise UpdateError(tr("update.error.signature"))
-            valid = False
-            for line in (verified.stdout or "").splitlines():
-                if line.startswith("[GNUPG:] VALIDSIG "):
-                    fields = line.split()
-                    if len(fields) >= 3 and fields[2].upper() in fingerprints:
-                        valid = True
-                        break
-            if not valid:
+            if not _valid_detached_signature(verified.stdout or "", fingerprints):
                 raise UpdateError(tr("update.error.signature"))
     except UpdateError:
         raise
@@ -490,8 +508,83 @@ def _run_privileged(command: list[str], timeout: float = 900.0) -> str:
     return output
 
 
+def _validate_version(version: str) -> str:
+    value = str(version or "")
+    if not _VERSION_RE.fullmatch(value):
+        raise UpdateError(tr("update.error.version"))
+    return value
+
+
+def _validate_asset_name(name: str) -> str:
+    value = str(name or "")
+    if (
+        not value
+        or value in (".", "..")
+        or "/" in value
+        or "\\" in value
+        or not _ASSET_NAME_RE.fullmatch(value)
+    ):
+        raise UpdateError(tr("update.error.asset_name"))
+    return value
+
+
+def validate_manual_archive(archive: Path, version: str) -> None:
+    """Reject unsafe or unexpected entries before extracting as root."""
+
+    _validate_version(version)
+    required = {
+        "network-monitor/network-monitor",
+        "network-monitor/runtime/bin/python3",
+    }
+    found: set[str] = set()
+    members = 0
+    total_size = 0
+    try:
+        with tarfile.open(archive, mode="r:gz") as bundle:
+            for member in bundle:
+                members += 1
+                if members > _MAX_ARCHIVE_MEMBERS:
+                    raise UpdateError(tr("update.error.archive"))
+                name = str(member.name or "")
+                if (
+                    not name
+                    or "\x00" in name
+                    or "\\" in name
+                    or name.startswith("/")
+                ):
+                    raise UpdateError(tr("update.error.archive"))
+                parts: list[str] = []
+                for part in name.split("/"):
+                    if part in ("", "."):
+                        continue
+                    if part == "..":
+                        raise UpdateError(tr("update.error.archive"))
+                    parts.append(part)
+                if not parts or parts[0] != "network-monitor":
+                    raise UpdateError(tr("update.error.archive"))
+                if member.issym() or member.islnk() or member.isdev() or member.isfifo():
+                    raise UpdateError(tr("update.error.archive"))
+                if not (member.isfile() or member.isdir()):
+                    raise UpdateError(tr("update.error.archive"))
+                if int(member.mode or 0) & 0o7000:
+                    raise UpdateError(tr("update.error.archive"))
+                total_size += max(0, int(member.size or 0))
+                if total_size > _MAX_ARCHIVE_BYTES:
+                    raise UpdateError(tr("update.error.archive"))
+                normalized = "/".join(parts)
+                if normalized in required and member.isfile():
+                    found.add(normalized)
+    except UpdateError:
+        raise
+    except (tarfile.TarError, OSError, EOFError, ValueError) as exc:
+        raise UpdateError(tr("update.error.archive")) from exc
+    if not required.issubset(found):
+        raise UpdateError(tr("update.error.manual_missing"))
+
+
 MANUAL_INSTALL_SCRIPT = r"""#!/bin/sh
 set -eu
+umask 022
 
 TARBALL="$1"
 TARGET="$2"
@@ -501,9 +594,9 @@ VERSION="$5"
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
-tar -xzf "$TARBALL" -C "$STAGE"
+tar --no-same-owner --no-same-permissions -xzf "$TARBALL" -C "$STAGE"
 SRC="$STAGE/network-monitor"
-if [ ! -x "$SRC/network-monitor" ] || [ ! -x "$SRC/runtime/bin/python3" ]; then
+if [ -L "$SRC" ] || [ ! -f "$SRC/network-monitor" ] || [ ! -x "$SRC/network-monitor" ] || [ ! -x "$SRC/runtime/bin/python3" ]; then
     echo "The downloaded archive is not a valid Network Monitor installation." >&2
     exit 2
 fi
@@ -534,6 +627,7 @@ if [ -d "$TARGET" ]; then
 fi
 mv "$SRC" "$TARGET"
 chown -R root:root "$TARGET"
+chmod -R go-w "$TARGET"
 chmod 755 "$TARGET/network-monitor"
 
 install -Dm755 "$TARGET/bin/network-monitor-helper" \
@@ -574,6 +668,8 @@ echo "Installed Network Monitor $VERSION in $TARGET"
 
 
 def _install_manual(archive: Path, version: str, workdir: Path) -> str:
+    version = _validate_version(version)
+    validate_manual_archive(archive, version)
     if not shutil.which("pkexec"):
         raise UpdateError(tr("update.error.pkexec_missing"))
     if not shutil.which("tar"):
@@ -694,6 +790,7 @@ def download_and_install(
             tr("update.error.asset", version=info.version, type=tr(f"update.type.{kind}"))
         )
 
+    asset_name = _validate_asset_name(info.asset.name)
     workdir = Path(tempfile.mkdtemp(prefix="network-monitor-update-"))
     try:
         checksums_path = _download(
@@ -712,19 +809,19 @@ def download_and_install(
         verify_checksums(checksums_path, signature_path)
         expected = parse_checksums(
             checksums_path.read_text(encoding="utf-8", errors="replace")
-        ).get(info.asset.name)
+        ).get(asset_name)
         if not expected:
-            raise UpdateError(tr("update.error.checksum", name=info.asset.name))
+            raise UpdateError(tr("update.error.checksum", name=asset_name))
 
         archive = _download(
             info.asset,
-            workdir / info.asset.name,
+            workdir / asset_name,
             progress,
-            tr("update.downloading", name=info.asset.name),
+            tr("update.downloading", name=asset_name),
         )
         _report(progress, tr("update.verifying"))
         if sha256_file(archive) != expected:
-            raise UpdateError(tr("update.error.checksum", name=info.asset.name))
+            raise UpdateError(tr("update.error.checksum", name=asset_name))
 
         _report(progress, tr("update.installing"))
         if kind == "manual":

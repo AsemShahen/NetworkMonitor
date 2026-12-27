@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import io
 import json
 import os
+import tarfile
 import tempfile
 import unittest
 from datetime import datetime
@@ -299,6 +301,161 @@ class TestUpdater(unittest.TestCase):
         )
         self.assertEqual(len(EXPECTED_FINGERPRINT), 40)
 
+    def test_detached_signature_must_match_primary_fingerprint(self) -> None:
+        expected = updater_module.EXPECTED_FINGERPRINT
+        subkey = "B" * 40
+        fingerprints = {expected, subkey}
+        suffix = "2026-12-27 1798329600 0 4 0 22 8 00"
+        valid = f"[GNUPG:] VALIDSIG {subkey} {suffix} {expected}\n"
+        self.assertTrue(updater_module._valid_detached_signature(valid, fingerprints))
+        wrong_primary = f"[GNUPG:] VALIDSIG {subkey} {suffix} {subkey}\n"
+        self.assertFalse(
+            updater_module._valid_detached_signature(wrong_primary, fingerprints)
+        )
+        not_imported = f"[GNUPG:] VALIDSIG {'C' * 40} {suffix} {expected}\n"
+        self.assertFalse(
+            updater_module._valid_detached_signature(not_imported, fingerprints)
+        )
+        legacy = f"[GNUPG:] VALIDSIG {expected} {suffix}\n"
+        self.assertTrue(updater_module._valid_detached_signature(legacy, fingerprints))
+
+    @staticmethod
+    def _write_archive(path: Path, entries: list[tuple[str, str, int]]) -> None:
+        with tarfile.open(path, "w:gz") as bundle:
+            for name, kind, mode in entries:
+                info = tarfile.TarInfo(name)
+                info.mode = mode
+                if kind == "file":
+                    data = b"#!/bin/sh\nexit 0\n"
+                    info.size = len(data)
+                    bundle.addfile(info, io.BytesIO(data))
+                elif kind == "dir":
+                    info.type = tarfile.DIRTYPE
+                    bundle.addfile(info)
+                elif kind == "symlink":
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = "/etc/passwd"
+                    bundle.addfile(info)
+                elif kind == "hardlink":
+                    info.type = tarfile.LNKTYPE
+                    info.linkname = "network-monitor/network-monitor"
+                    bundle.addfile(info)
+                elif kind == "device":
+                    info.type = tarfile.CHRTYPE
+                    info.devmajor = 1
+                    info.devminor = 3
+                    bundle.addfile(info)
+                elif kind == "fifo":
+                    info.type = tarfile.FIFOTYPE
+                    bundle.addfile(info)
+
+    @staticmethod
+    def _valid_entries() -> list[tuple[str, str, int]]:
+        return [
+            ("network-monitor", "dir", 0o755),
+            ("network-monitor/network-monitor", "file", 0o755),
+            ("network-monitor/runtime", "dir", 0o755),
+            ("network-monitor/runtime/bin", "dir", 0o755),
+            ("network-monitor/runtime/bin/python3", "file", 0o755),
+        ]
+
+    def test_manual_archive_validator_accepts_safe_archive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "valid.tar.gz"
+            self._write_archive(archive, self._valid_entries())
+            updater_module.validate_manual_archive(archive, "1.1.1")
+
+    def test_manual_archive_validator_rejects_unsafe_entries(self) -> None:
+        bad_entries = {
+            "traversal": [("network-monitor/../evil", "file", 0o644)],
+            "absolute": [("/etc/evil", "file", 0o644)],
+            "symlink": [("network-monitor/link", "symlink", 0o777)],
+            "hardlink": [("network-monitor/hard", "hardlink", 0o644)],
+            "device": [("network-monitor/dev", "device", 0o600)],
+            "fifo": [("network-monitor/fifo", "fifo", 0o600)],
+            "setuid": [("network-monitor/suid", "file", 0o4755)],
+            "outside-root": [("other/file", "file", 0o644)],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, extra in bad_entries.items():
+                archive = Path(tmp) / f"{label}.tar.gz"
+                self._write_archive(archive, self._valid_entries() + extra)
+                with self.subTest(case=label):
+                    with self.assertRaises(updater_module.UpdateError):
+                        updater_module.validate_manual_archive(archive, "1.1.1")
+            missing = Path(tmp) / "missing.tar.gz"
+            self._write_archive(missing, [("network-monitor", "dir", 0o755)])
+            with self.assertRaises(updater_module.UpdateError):
+                updater_module.validate_manual_archive(missing, "1.1.1")
+            not_tar = Path(tmp) / "garbage.tar.gz"
+            not_tar.write_bytes(b"not a tarball")
+            with self.assertRaises(updater_module.UpdateError):
+                updater_module.validate_manual_archive(not_tar, "1.1.1")
+
+    def test_manual_install_rejects_unsafe_archive_before_pkexec(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "bad.tar.gz"
+            self._write_archive(
+                archive,
+                self._valid_entries() + [("network-monitor/../evil", "file", 0o644)],
+            )
+            workdir = Path(tmp) / "work"
+            workdir.mkdir()
+            with mock.patch.object(updater_module, "_run_privileged") as runner:
+                with self.assertRaises(updater_module.UpdateError):
+                    updater_module._install_manual(archive, "1.1.1", workdir)
+                runner.assert_not_called()
+
+    def test_manual_install_script_uses_safe_tar_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "valid.tar.gz"
+            self._write_archive(archive, self._valid_entries())
+            workdir = Path(tmp) / "work"
+            workdir.mkdir()
+            with mock.patch.object(
+                updater_module.shutil,
+                "which",
+                side_effect=lambda name: f"/usr/bin/{name}",
+            ), mock.patch.object(
+                updater_module, "_run_privileged", return_value=""
+            ) as runner:
+                updater_module._install_manual(archive, "1.1.1", workdir)
+            runner.assert_called_once()
+            script = (workdir / "install-manual.sh").read_text(encoding="utf-8")
+            self.assertIn("--no-same-owner", script)
+            self.assertIn("--no-same-permissions", script)
+
+    def test_version_and_asset_name_validation(self) -> None:
+        self.assertEqual(updater_module._validate_version("1.1.1"), "1.1.1")
+        for bad in ("", "../1.1.1", "1.1.1/../../x", "v1.1.1", "1.1.1 beta"):
+            with self.assertRaises(updater_module.UpdateError):
+                updater_module._validate_version(bad)
+        for good in (
+            "NetworkMonitor-1.1.1-linux-x86_64.tar.gz",
+            "network-monitor_1.1.1_amd64.deb",
+            "network-monitor-1.1.1-1.x86_64.rpm",
+        ):
+            self.assertEqual(updater_module._validate_asset_name(good), good)
+        for bad in ("", ".", "..", "../evil", "a/b", "a\\b", "name with space"):
+            with self.assertRaises(updater_module.UpdateError):
+                updater_module._validate_asset_name(bad)
+
+    def test_download_rejects_traversal_asset_name(self) -> None:
+        info = updater_module.UpdateInfo(
+            version="1.1.1",
+            tag="v1.1.1",
+            page_url="",
+            notes="",
+            install_type="manual",
+            asset=ReleaseAsset("../evil.tar.gz", "https://example/evil"),
+            checksums=ReleaseAsset("SHA256SUMS", "https://example/sums"),
+            signature=ReleaseAsset("SHA256SUMS.asc", "https://example/asc"),
+        )
+        with mock.patch.object(updater_module, "_download") as download:
+            with self.assertRaises(updater_module.UpdateError):
+                updater_module.download_and_install(info)
+            download.assert_not_called()
+
     def test_detect_install_type_from_environment(self) -> None:
         self.assertEqual(
             detect_install_type({"FLATPAK_ID": "com.example.App"}), "flatpak"
@@ -425,6 +582,22 @@ class TestStores(unittest.TestCase):
             self.assertTrue(again.get("group_cgroups"))
             self.assertEqual(again.get("recent_seconds"), 300)
             self.assertFalse(again.get("minimize_to_tray"))
+
+    def test_config_file_is_private_and_existing_mode_is_tightened(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text("{}", encoding="utf-8")
+            path.chmod(0o644)
+            cfg = ConfigStore(path)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            cfg.set("security_abuseipdb_key", "test-secret")
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(
+                sorted(p.name for p in Path(tmp).iterdir()), ["config.json"]
+            )
+            self.assertEqual(
+                ConfigStore(path).get("security_abuseipdb_key"), "test-secret"
+            )
 
     def test_blocklist_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import time
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -251,6 +252,8 @@ class SecurityTab(QWidget):
         self.status.setWordWrap(True)
         root.addWidget(self.status)
 
+        for label in self.findChildren(QLabel):
+            label.setTextFormat(Qt.PlainText)
         self.retranslate()
 
     # ------------------------------------------------------------------ signals
@@ -436,7 +439,10 @@ class SecurityTab(QWidget):
                     item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
                 else:
                     item.setTextAlignment(_leading())
-                item.setToolTip(self._finding_details(finding))
+                details = self._finding_details(finding)
+                item.setToolTip(
+                    "<qt>" + html.escape(details).replace("\n", "<br>") + "</qt>"
+                )
                 self.table.setItem(row, column, item)
         if self._selected_key:
             for row in range(self.table.rowCount()):

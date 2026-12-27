@@ -43,7 +43,7 @@ conflicts=('network-monitor' 'network-monitor-bin')
 options=('!strip' '!debug')
 install="${pkgname}.install"
 source=("${url}/releases/download/v${pkgver}/${_pkgname}_${pkgver}_amd64.deb")
-sha256sums=('5d76bd81729ab9e8ee38c7b8110085c1323e00337b320a85038ec3e99ac03852')
+sha256sums=('b72dab9bcc8a96bad7aa7de564edcf3fd957042820191bfb731859128bf3c2bc')
 makedepends=('binutils' 'zstd')
 
 package() {

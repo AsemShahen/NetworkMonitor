@@ -29,16 +29,16 @@ repository now serves `v1.1.1`, signed with the current key. Existing clients
 trust the previous fingerprint below and must import the new public key before
 the next `apt update` or `dnf` refresh.
 
-- `.deb`: `92,341,976` bytes, SHA-256
-  `02749e5dbe4e026ff45776deb771410c0255a7d98cb94efcc2e3dab1303f6a4a`
-- `.rpm`: `93,079,874` bytes, SHA-256
-  `9307bbb01f4009a352ff2e5ed9bcb3fc848862ef3079c169ed6878c370f4952c`
-- Manual update archive: `125,051,321` bytes, SHA-256
-  `a79b823d6381845a286fa075171dd26694faca6fa78ddee9e823957827d3ce63`
-- AppImage: `112,024,056` bytes, SHA-256
-  `5ca74cd95e8c520fb504835fcdd4c89255e7311fbb8037863f8a090ccf8898ec`
-- AppImage zsync: `191,694` bytes, SHA-256
-  `ccd29e39c4b98f43a03327c9b821144b8761878eb111c12c099b3a7f166dceee`
+- `.deb`: `92,368,508` bytes, SHA-256
+  `b72dab9bcc8a96bad7aa7de564edcf3fd957042820191bfb731859128bf3c2bc`
+- `.rpm`: `93,105,100` bytes, SHA-256
+  `743a7f7a074eee174cc4fc8b62729db1f025046145bc3ec335afd7750cb01ddf`
+- Manual update archive: `125,930,221` bytes, SHA-256
+  `11be878f890dbcc349cf632c4565e27266532e1c7a43d0c05fd042f1f861d832`
+- AppImage: `112,052,728` bytes, SHA-256
+  `2ae77a8f3e59ab74cfa87118776cb1eabb9477f7ef6e769f3205d73bdce0644f`
+- AppImage zsync: `191,743` bytes, SHA-256
+  `4cb106f4d2c78373f31f767cafb4112e91f0c63646f3601c7268768e747ca875`
 - Previous fingerprint (clients installed before 2026-10-28):
   `4E32B2E37802A0EBF4F80C4EF75A8C4DDB4B61EE`
 - Current fingerprint:

@@ -22,7 +22,7 @@ The current `PKGBUILD` uses:
 
 - Version: `1.1.1`
 - Source: `https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.1/network-monitor_1.1.1_amd64.deb`
-- SHA-256: `5d76bd81729ab9e8ee38c7b8110085c1323e00337b320a85038ec3e99ac03852`
+- SHA-256: `b72dab9bcc8a96bad7aa7de564edcf3fd957042820191bfb731859128bf3c2bc`
 
 ## Submit to AUR
 

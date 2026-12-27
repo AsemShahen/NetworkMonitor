@@ -14,7 +14,7 @@ Do not describe a channel as live until the responsible service accepts it.
 | Signed APT/RPM repository on GitHub Pages | third-party signed repository | live; serves `v1.1.1` | none |
 | AUR | community repository | `1.1.1` files ready, not published | no AUR account yet; registration is behind an anti-bot challenge |
 | Official Debian | distribution repository | source accepted by Mentors; RFS `1153391` closed without sponsorship; ITP `1155824` open | Revisit after adoption/track record |
-| Official Fedora | distribution repository | review bug `2568606` filed; 1.1.0 SRPM attached; source tree now at 1.1.1; `fedora-review?` set | package reviewer and sponsor |
+| Official Fedora | distribution repository | review bug `2568606` filed; 1.1.1 SRPM attached to the release; `fedora-review?` set | package reviewer and sponsor |
 | Snap Store | app store | name `network-monitor-desktop` reserved | choose confinement architecture and pass manual review |
 | Flathub | app store | not suitable yet | sandbox redesign and Flathub policy compliance |
 
@@ -73,14 +73,14 @@ The Fedora review request is filed:
 
 - Bug: <https://bugzilla.redhat.com/show_bug.cgi?id=2568606>
 - Source RPM:
-  <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.0/network-monitor-1.1.0-1.fc45.src.rpm>
+  <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.1/network-monitor-1.1.1-1.fc45.src.rpm>
 - Source RPM SHA-256:
-  `60fb8a4453b9ebc785175f77386579bd1427485bfa83405f662db366c5335013`
+  `02ecebeee1e5937188edfc833a6a58f8a3379efa63a2310aa004b0f00de8b621`
 - Status: `NEW`, with `fedora-review?` requested; the bug description and latest
-  comment `19295882` include the 1.1.0 spec/SRPM URLs. Waiting for a Fedora
-  package reviewer and sponsor.
+  comment `19295882` still reference the 1.1.0 spec/SRPM URLs. Waiting for a
+  Fedora package reviewer and sponsor.
 - `fedora-review-service` was triggered with the public source RPM URL.
-- The Fedora spec in the source tree is 1.1.1 (the review bug still carries the 1.1.0 SRPM). The package remains blocked by
+- The Fedora spec in the source tree is 1.1.1, and the 1.1.1 source RPM is attached to the `v1.1.1` release (the review bug still references the 1.1.0 SRPM). The package remains blocked by
   `FE-NEEDSPONSOR`. The source RPM is a review artifact, not part of
   `SHA256SUMS`, and is ignored by the in-app updater.
 

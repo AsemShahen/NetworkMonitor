@@ -18,8 +18,10 @@ Netlink ولا يحتاج حسابًا أو خدمة سحابية.
   <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
 - الوسم `v1.1.1` عند التزام الإصدار على `main`.
 - الأصول المنشورة: `.deb` و`.rpm` و`.AppImage` و`.zsync` وأرشيف `/opt`
-  و`SHA256SUMS` وتوقيعها، بالإضافة إلى حزمة مصدر Fedora للمراجعة عند
-  إرفاقها.
+  و`SHA256SUMS` وتوقيعها، بالإضافة إلى حزمة مصدر Fedora للمراجعة:
+  `network-monitor-1.1.1-1.fc45.src.rpm`
+  (SHA-256: `02ecebeee1e5937188edfc833a6a58f8a3379efa63a2310aa004b0f00de8b621`).
+  هي أثر مراجعة فقط، وليست ضمن `SHA256SUMS` ولا يستخدمها المحدّث الداخلي.
 - مستودع APT/RPM الموقّع يخدم `v1.1.1`:
   <https://asemshahen.github.io/NetworkMonitor/>
 - لقطات الشاشة في `docs/screenshots/` تعرض الواجهة الفعلية ببيانات تجريبية

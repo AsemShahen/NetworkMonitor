@@ -1,0 +1,20 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Sun, 27 Dec 2026 20:21:50 +0000
+Description: Network Monitor packages
+Label: Network Monitor
+Origin: Network Monitor
+Suite: stable
+MD5Sum:
+ 404ac7e6b978fd6b2a0af1816e1307ec             1774 main/binary-amd64/Packages
+ d393a29d2f341dae1cbc852747045e67             1027 main/binary-amd64/Packages.gz
+SHA1:
+ 7bbe5bbb246863ee7a76c2bd631bf8fb38b7e663             1774 main/binary-amd64/Packages
+ 79e1dbf0c71263256908ca594b43cd6859aa23b3             1027 main/binary-amd64/Packages.gz
+SHA256:
+ 462e749aa953165ff654d2a9d320156d9da96333f7ab1882afe546f5cebd7f54             1774 main/binary-amd64/Packages
+ 8aaaf554dbb596dd6a14edc1c9c5971217237f6d2f522b825a61db38fc7067de             1027 main/binary-amd64/Packages.gz
+SHA512:
+ 016e6eb466049d5e7f43a1c29f69ac708ac067c9041f0cfbe900ce16753f147fc48a5cfda5fd409f9384d4bb4b5c9bc4e7da11a29d9eaf8693fa2c74f8de9e05             1774 main/binary-amd64/Packages
+ 1aa18697ed5287434641c57b989caf4a7f9343fc9588d4d4bf219e5ade0c3a8c59aac1a7859a07fa77d8a9646968b77fa2a9b7bb1ba102a32bbb17fbe5e0a21a             1027 main/binary-amd64/Packages.gz

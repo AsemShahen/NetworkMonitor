@@ -1,0 +1,25 @@
+Package: network-monitor
+Architecture: amd64
+Version: 1.1.1
+Priority: optional
+Section: net
+Maintainer: AL-Asem Software By Asem Shahen And DeepSeek V4.1 Flash Free <asemshahen5@gmail.com>
+Installed-Size: 375144
+Depends: pkexec | policykit-1, nftables, iproute2, python3, libc6 (>= 2.34), libstdc++6, libgl1, libegl1, libopengl0, libxkbcommon0, libxkbcommon-x11-0, libdbus-1-3, libfontconfig1, libfreetype6, libglib2.0-0, libx11-6, libx11-xcb1, libxext6, libxrender1, libxi6, libsm6, libice6, libxcb1, libxcb-util1, libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0, libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1, libxcb-glx0, libxcb-dri2-0, libxcb-dri3-0, libxcb-present0, libxcb-xfixes0, libxcb-xinerama0, libxcb-xkb1
+Recommends: fonts-noto-core
+Filename: pool/main/n/network-monitor/network-monitor_1.1.1_amd64.deb
+Size: 92368508
+MD5sum: ceff1ceedff6f385548cd204160238fe
+SHA1: 3217cc080ebb6733cb9c03d638bade4d70df3fe3
+SHA256: b72dab9bcc8a96bad7aa7de564edcf3fd957042820191bfb731859128bf3c2bc
+SHA512: 63c67e196d53bfa1f4891d721ade370e01b7991115d298904e6caab8af49705026db6ec7f6c17947718bd8538d313bead207694286ddcd93aa532a441995335d
+Homepage: https://github.com/AsemShahen/NetworkMonitor
+Description: Netlink-based per-application network monitor with blocking
+ Network Monitor shows accurate live download and upload speeds for every
+ application using native Netlink counters, active connections, executable
+ paths, session totals, and monthly/daily usage. It can block selected
+ applications with cgroup v2 and nftables through a polkit-authenticated
+ helper. Optional UDP/QUIC accounting is installed as a separate systemd
+ service that is disabled by default. The interface is available in English
+ and Arabic.
+

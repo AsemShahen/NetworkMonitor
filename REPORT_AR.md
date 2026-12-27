@@ -16,7 +16,7 @@ Netlink ولا يحتاج حسابًا أو خدمة سحابية.
 - الإصدار المنشور: **1.1.1**.
 - رابط الإصدار:
   <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
-- الوسم `v1.1.1` عند التزام الإصدار على `main`.
+- الوسم `v1.1.1` عند الالتزام `a717a42`.
 - الأصول المنشورة: `.deb` و`.rpm` و`.AppImage` و`.zsync` وأرشيف `/opt`
   و`SHA256SUMS` وتوقيعها، بالإضافة إلى حزمة مصدر Fedora للمراجعة:
   `network-monitor-1.1.1-1.fc45.src.rpm`

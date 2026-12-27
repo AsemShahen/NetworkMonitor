@@ -79,6 +79,7 @@ sudo systemctl disable --now network-monitor-accounting.service
 - `NetworkMonitor-1.1.1-x86_64.AppImage.zsync` — AppImageUpdate metadata
 - `NetworkMonitor-1.1.1-linux-x86_64.tar.gz` — manual `/opt` updater archive
 - `SHA256SUMS` — release file checksums
+- `network-monitor-1.1.1-1.fc45.src.rpm` — Fedora review source RPM (not listed in `SHA256SUMS`)
 
 Download: <https://github.com/AsemShahen/NetworkMonitor/releases/tag/v1.1.1>
 

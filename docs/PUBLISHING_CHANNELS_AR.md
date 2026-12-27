@@ -101,9 +101,9 @@
 هذه القنوات هي الأقرب لتظهر داخل GNOME Software وKDE Discover وUbuntu App
 Center لأنها تقرأ مستودعات التوزيعة الرسمية.
 
-ملاحظة: معرّف AppStream الحالي هو `network-monitor.desktop` وليس معرّفًا
-عكسيًا (reverse-DNS). تقبل Fedora التحقق المتساهل، لكن يجب تغييره إلى معرّف
-مثل `com.networkmonitor.app.desktop` قبل التقديم إلى Flathub.
+ملاحظة: معرّف AppStream الحالي هو `com.networkmonitor.app.desktop` (معرّف
+عكسي reverse-DNS)، وملف سطح المكتب وميتاداتا AppStream يجتازان التحقق الصارم
+دون تحذيرات، وهو جاهز للتقديم إلى Flathub.
 
 ## المرحلة 2: Snap Store
 

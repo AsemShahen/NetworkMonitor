@@ -30,8 +30,8 @@ install -Dm755 "$ROOT/bin/network-monitor-helper" \
     "$APPDIR/usr/libexec/network-monitor/network-monitor-helper"
 install -Dm644 "$ROOT/data/network-monitor-256.png" "$APPDIR/network-monitor.png"
 cp "$APPDIR/network-monitor.png" "$APPDIR/.DirIcon"
-install -Dm644 "$ROOT/packaging/appimage/network-monitor.desktop" "$APPDIR/network-monitor.desktop"
-install -Dm644 "$ROOT/data/network-monitor.metainfo.xml" "$APPDIR/usr/share/metainfo/network-monitor.metainfo.xml"
+install -Dm644 "$ROOT/packaging/appimage/com.networkmonitor.app.desktop" "$APPDIR/com.networkmonitor.app.desktop"
+install -Dm644 "$ROOT/data/com.networkmonitor.app.metainfo.xml" "$APPDIR/usr/share/metainfo/com.networkmonitor.app.metainfo.xml"
 install -Dm755 "$ROOT/packaging/appimage/AppRun" "$APPDIR/AppRun"
 
 # Qt's xcb platform plugin needs a few X11 helper libraries that are not
@@ -65,6 +65,10 @@ if [ ! -x "$TOOL" ]; then
         -o "$TOOL"
     chmod +x "$TOOL"
 fi
+
+# zsyncmake refuses to overwrite an existing .zsync file, so remove stale
+# metadata before rebuilding to avoid shipping a .zsync for an older AppImage.
+rm -f "$OUT" "$OUT.zsync" "$(basename "$OUT").zsync"
 
 ARCH=x86_64 "$TOOL" --appimage-extract-and-run --no-appstream \
     -u "$UPDATE_INFO" "$APPDIR" "$OUT"

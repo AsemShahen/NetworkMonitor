@@ -7,6 +7,7 @@ A light/dark, bilingual (English/Arabic) desktop network monitor for Linux (Debi
 - Live per-process download and upload rates (KB/s–MB/s), active connections, full executable paths, CPU, and RSS.
 - Monthly and daily usage per application, with separate Table and Chart tabs, a searchable usage table, and CSV export.
 - Optional background collector that keeps monthly and daily usage updated while the app is closed, using a systemd user service with single-writer SQLite coordination.
+- Optional UDP/QUIC accounting using cgroup v2 + nftables through a separate, disabled-by-default systemd service (no eBPF required). UDP is measured per application at the IP layer (IP+UDP headers included), kept separate from TCP, and labelled full or partial.
 - Optional cgroup grouping for Flatpak, Snap, and AppImage applications so multi-process apps appear as one row.
 - Session totals, current-month card, and an interactive time-series chart.
 - Search, sortable columns, and hide-idle filter.
@@ -18,18 +19,16 @@ A light/dark, bilingual (English/Arabic) desktop network monitor for Linux (Debi
 - Security & Threats tab with local heuristics (temporary executable paths, common mining ports, upload spikes), asynchronous AbuseIPDB/VirusTotal IP reputation checks with SQLite caching, on-demand SHA-256 file checks through MalwareBazaar/VirusTotal, and one-click app/IP blocking through the existing cgroup v2 + nftables helper.
 - English and Arabic interfaces with instant switching in Settings (English is the default), full RTL support, light/dark themes that follow the system by default, tray icon, optional start-with-system, and desktop integration.
 
-## New in 1.1.0
+## New in 1.1.1
 
-- Added the **Security & Threats** tab with local heuristics for temporary executable paths, common mining ports, and upload spikes.
-- Added asynchronous AbuseIPDB and VirusTotal IP reputation checks with a local SQLite cache, optional automatic checks, and clear API-key fields in Settings. API keys stay on the machine and are only sent to the selected provider.
-- Added on-demand SHA-256 file checks through MalwareBazaar and VirusTotal, with cached results and a details panel.
-- Added confirmed remote-IP blocking and unblocking through the existing polkit-authenticated cgroup v2 + nftables helper.
-- Extended connection discovery to retain local and remote endpoints, so the Security tab can match findings to the right process and destination.
-- Added English/Arabic strings, RTL-aware tables and filters, theming, filters, context menus, and unit tests for the security engine and cache.
-- Added a refreshed visual gallery, AppStream screenshots, and updated release documentation for 1.1.0.
+- Added **optional UDP/QUIC accounting** through a separate `network-monitor-accounting.service` using cgroup v2 + nftables, with no eBPF dependency. The service is installed but **disabled by default**.
+- Kept the previous behavior unchanged when UDP accounting is off: every total, chart, and CSV export remains explicitly **TCP-only**, and UDP-only apps show “speed unavailable”.
+- Added separate UDP/IP download and upload counters per application, with coverage labelled **full**, **partial**, or **none** and silent polling intervals recorded as gaps instead of being attributed to an app.
+- Added an optional **UDP/QUIC accounting** switch in Settings, a service status/diagnostics panel, and `measured_scope` plus separate UDP columns in CSV export.
+- Kept the accounting cgroup tree and nftables table separate from the blocking helper, with no administrator password stored by the application.
 
-See [docs/RELEASE_NOTES_v1.1.0.md](docs/RELEASE_NOTES_v1.1.0.md) for details.
-Previous release: [docs/RELEASE_NOTES_v1.0.9.md](docs/RELEASE_NOTES_v1.0.9.md).
+See [docs/RELEASE_NOTES_v1.1.1.md](docs/RELEASE_NOTES_v1.1.1.md) for details.
+Previous release: [docs/RELEASE_NOTES_v1.1.0.md](docs/RELEASE_NOTES_v1.1.0.md).
 
 ## A visual tour of 1.1.0
 
@@ -121,7 +120,39 @@ Output is written to `build/`. See `packaging/README_AR.md` for details and requ
 - `iproute2` (`ss`) is an optional fallback and is recommended. Without Netlink or `ss`, the app still discovers connections from `/proc/net` but cannot show byte counters.
 - `nftables` + `polkit` (`pkexec`) for blocking.
 - The app runtime (Python, PySide6, pyqtgraph, numpy, pyroute2) is bundled in the release packages; the privileged helper uses the system `python3`.
-- Monthly usage is counted while Network Monitor is running, or continuously when the optional background collector is enabled. UDP/QUIC sockets have no reliable kernel byte counters, so they are shown as “speed unavailable” instead of a misleading `0 B/s`.
+- Monthly usage is counted while Network Monitor is running, or continuously when the optional background collector is enabled.
+- **Default behavior (UDP accounting off):** UDP/QUIC sockets have no reliable kernel byte counters, so UDP-only apps are shown as “speed unavailable” instead of a misleading `0 B/s`. Aggregate speeds, session and monthly totals, charts, and CSV exports are **TCP-only**; mixed TCP+UDP rows mark their measured TCP speed with `*`, and CSV exports include `measured_scope=tcp_only`.
+- **Optional UDP/QUIC accounting (off by default):** requires the separate `network-monitor-accounting.service` and the `nftables` package. Packages install the unit but do not enable it; see [Optional UDP/QUIC accounting](#optional-udpquic-accounting). See [docs/UDP_ACCOUNTING_DESIGN_AR.md](docs/UDP_ACCOUNTING_DESIGN_AR.md) for the design and limits.
+
+## Optional UDP/QUIC accounting
+This module is **disabled by default**. When it is off, the application behaves exactly as before and every total is explicitly TCP-only.
+
+The `.deb`, `.rpm`, and source installations include a system service unit, but installing the package does **not** enable or start it. Enable it once with administrator rights (no password is stored by the application):
+
+```bash
+sudo systemctl enable --now network-monitor-accounting.service
+sudo systemctl status network-monitor-accounting.service
+```
+
+Then enable **Settings → UDP/QUIC accounting (optional)** in the application. The service runs as root with a reduced capability set, listens on `/run/network-monitor/accounting.sock`, verifies each caller UID through `SO_PEERCRED`, and never writes to your home directory or usage database. It uses its own cgroup tree (`/sys/fs/cgroup/network-monitor-accounting/<uid>/<leaf>`) and its own nftables table (`inet network_monitor_acct`), so it does not conflict with the blocking helper's cgroup tree or table.
+
+What is measured and what is labelled:
+
+- UDP (including QUIC) per application, IPv4 and IPv6, at the **IP layer**; IP and UDP headers are included, unlike TCP payload byte counters.
+- Loopback (`lo`) traffic is excluded. Forwarded, tunnel-encapsulated, raw-socket, or kernel traffic without an application socket is not counted.
+- Only sockets associated with the application's accounting cgroup are counted. A process moved into that cgroup keeps sockets it opened earlier outside the measurement, so coverage for such an application is marked **partial**, and the UI/CSV say so. Applications already inside the accounting cgroup (for example child processes) can be **full**.
+- On the input path nftables needs to associate the packet with a socket; packets it cannot associate (for example some fragmented or untracked flows) are not counted, which is reported as partial coverage.
+- If the application stops polling (closed, suspended, or crashed), the service rebases its counters. The silent interval is not attributed to any application and is marked as a gap; the next interval starts fresh as partial.
+- If the service is unavailable, the application falls back to the honest TCP-only presentation and shows the reason in Settings and Diagnostics.
+- Incoming UDP counters come from nftables `input` counters for packets delivered to the local socket; outgoing counters come from `output`.
+
+Disable the feature in Settings and stop the service at any time:
+
+```bash
+sudo systemctl disable --now network-monitor-accounting.service
+```
+
+On Fedora/RHEL, SELinux may need an allow policy for the service to manage nftables and cgroup v2; until then the service reports unavailable and the application stays TCP-only.
 
 ## Tests
 ```bash

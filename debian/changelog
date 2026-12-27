@@ -1,3 +1,15 @@
+network-monitor (1.1.1-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Add optional UDP/QUIC accounting via a separate, disabled-by-default
+    systemd service using cgroup v2 and nftables (no eBPF).
+  * Keep TCP-only honesty labels by default, separate UDP/IP counters and
+    coverage periods, and mark full, partial, and gap coverage explicitly.
+  * Install the accounting service unit without enabling or starting it.
+  * Refresh settings, diagnostics, CSV export, manual page, and documentation.
+
+ -- Asem Shahen <asemshahen5@gmail.com>  Sun, 27 Dec 2026 12:00:00 +0300
+
 network-monitor (1.1.0-1) unstable; urgency=medium
 
   * New upstream release.

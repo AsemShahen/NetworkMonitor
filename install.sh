@@ -34,8 +34,15 @@ WRAP
 sudo chmod 755 /usr/local/bin/network-monitor
 sudo install -Dm755 "$PREFIX/bin/network-monitor-helper" /usr/libexec/network-monitor/network-monitor-helper
 
-sudo install -m 644 "$PREFIX/data/network-monitor.desktop" /usr/share/applications/network-monitor.desktop
-sudo install -Dm644 "$PREFIX/data/network-monitor.metainfo.xml" /usr/share/metainfo/network-monitor.metainfo.xml
+sudo rm -f /usr/share/applications/network-monitor.desktop
+sudo install -Dm644 "$PREFIX/data/com.networkmonitor.app.desktop" /usr/share/applications/com.networkmonitor.app.desktop
+sudo install -Dm644 "$PREFIX/data/network-monitor-accounting.service" /usr/lib/systemd/system/network-monitor-accounting.service
+sudo sed -i 's|/usr/bin/network-monitor|/usr/local/bin/network-monitor|' /usr/lib/systemd/system/network-monitor-accounting.service
+if command -v systemctl >/dev/null 2>&1; then
+  sudo systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+sudo rm -f /usr/share/metainfo/network-monitor.metainfo.xml
+sudo install -Dm644 "$PREFIX/data/com.networkmonitor.app.metainfo.xml" /usr/share/metainfo/com.networkmonitor.app.metainfo.xml
 for size in 64 128 256 512; do
   if [ -f "$PREFIX/data/network-monitor-$size.png" ]; then
     sudo install -Dm 644 "$PREFIX/data/network-monitor-$size.png" \

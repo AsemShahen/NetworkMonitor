@@ -40,8 +40,8 @@ jobs:
               python3-pytest desktop-file-utils appstream lintian
             dpkg-buildpackage -b -uc -us
             lintian --fail-on error ../network-monitor_*.changes
-            desktop-file-validate data/network-monitor.desktop
-            appstreamcli validate --no-net data/network-monitor.metainfo.xml || test $? -eq 3
+            desktop-file-validate data/com.networkmonitor.app.desktop
+            appstreamcli validate --no-net data/com.networkmonitor.app.metainfo.xml
           '
 
   fedora:
@@ -61,14 +61,10 @@ jobs:
               git tar gzip
             git config --global --add safe.directory /src
             rpmdev-setuptree
-            git archive --prefix=NetworkMonitor-1.1.0/ --format=tar.gz \
-              -o "$HOME/rpmbuild/SOURCES/network-monitor-1.1.0.tar.gz" HEAD
+            git archive --prefix=NetworkMonitor-1.1.1/ --format=tar.gz \
+              -o "$HOME/rpmbuild/SOURCES/network-monitor-1.1.1.tar.gz" HEAD
             cp packaging/fedora/network-monitor.spec "$HOME/rpmbuild/SPECS/"
             rpmbuild -ba --nodeps "$HOME/rpmbuild/SPECS/network-monitor.spec"
-            desktop-file-validate data/network-monitor.desktop
-            if command -v appstream-util >/dev/null 2>&1; then
-              appstream-util validate-relax data/network-monitor.metainfo.xml
-            else
-              appstreamcli validate --no-net data/network-monitor.metainfo.xml || test $? -eq 3
-            fi
+            desktop-file-validate data/com.networkmonitor.app.desktop
+            appstreamcli validate --no-net data/com.networkmonitor.app.metainfo.xml
           '

@@ -5,7 +5,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView
 
 from ..i18n import is_rtl, tr
-from ..util import fmt_bytes, fmt_rate, short_path
+from ..util import fmt_bytes, short_path, speed_text
 from . import theme
 
 COLUMNS = [
@@ -70,14 +70,8 @@ class TrafficModel(QAbstractTableModel):
                 return str(row.get("pid", ""))
             if key == "exe":
                 return "\u202a" + short_path(str(row.get("exe") or ""), 72) + "\u202c"
-            if key == "down_bps":
-                if row.get("has_unmeasured") and not row.get("tcp_sockets"):
-                    return "\u202a" + tr("status.speed_unavailable") + "\u202c"
-                return "\u202a" + fmt_rate(row.get("down_bps", 0)) + "\u202c"
-            if key == "up_bps":
-                if row.get("has_unmeasured") and not row.get("tcp_sockets"):
-                    return "\u202a" + tr("status.speed_unavailable") + "\u202c"
-                return "\u202a" + fmt_rate(row.get("up_bps", 0)) + "\u202c"
+            if key in ("down_bps", "up_bps"):
+                return "\u202a" + speed_text(row, key) + "\u202c"
             if key == "down_total":
                 return "\u202a" + fmt_bytes(row.get("down_total", 0)) + "\u202c"
             if key == "up_total":
@@ -128,8 +122,25 @@ class TrafficModel(QAbstractTableModel):
             pids = row.get("pids") or []
             if len(pids) > 1:
                 parts.append(tr("table.tooltip.pids", pids=", ".join(str(p) for p in pids)))
-            if row.get("has_unmeasured"):
-                parts.append(tr("table.tooltip.udp"))
+            coverage = str(row.get("udp_coverage") or "none")
+            if coverage in ("full", "partial") and row.get("udp_rate_here"):
+                parts.append(
+                    tr(
+                        "table.tooltip.udp_accounted_full"
+                        if coverage == "full"
+                        else "table.tooltip.udp_accounted_partial"
+                    )
+                )
+            elif coverage in ("full", "partial"):
+                parts.append(tr("table.tooltip.udp_accounted_elsewhere"))
+            elif row.get("has_unmeasured"):
+                parts.append(
+                    tr(
+                        "table.tooltip.udp_tcp_only"
+                        if row.get("tcp_sockets")
+                        else "table.tooltip.udp"
+                    )
+                )
             return "\n".join(parts)
 
         return None

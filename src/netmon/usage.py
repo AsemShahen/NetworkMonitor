@@ -21,6 +21,18 @@ from pathlib import Path
 
 from .config import USAGE_DB
 
+# Usage counters are populated from TCP sock_diag/ss byte counters and,
+# optionally, from the nftables + cgroup v2 UDP accounting service (IP-layer
+# bytes including IP/UDP headers).  Without recorded UDP accounting periods
+# every stored/exported total is explicitly marked as TCP-only.
+USAGE_MEASURED_SCOPE = "tcp_only"
+USAGE_SCOPE_PARTIAL = "partial"
+USAGE_SCOPE_TCP_PLUS_UDP_L3 = "tcp_plus_udp_l3"
+UDP_USAGE_SCOPES = (USAGE_SCOPE_PARTIAL, USAGE_SCOPE_TCP_PLUS_UDP_L3)
+
+_SCOPE_EDGE_TOLERANCE = 120.0
+_SCOPE_GAP_TOLERANCE = 5.0
+
 
 class UsageStore:
     def __init__(self, path: Path = USAGE_DB, writer: bool = True):
@@ -138,6 +150,8 @@ class UsageStore:
                 app_key TEXT NOT NULL,
                 down INTEGER NOT NULL DEFAULT 0,
                 up INTEGER NOT NULL DEFAULT 0,
+                udp_down INTEGER NOT NULL DEFAULT 0,
+                udp_up INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (month, app_key)
             );
             CREATE TABLE IF NOT EXISTS daily (
@@ -145,13 +159,65 @@ class UsageStore:
                 app_key TEXT NOT NULL,
                 down INTEGER NOT NULL DEFAULT 0,
                 up INTEGER NOT NULL DEFAULT 0,
+                udp_down INTEGER NOT NULL DEFAULT 0,
+                udp_up INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY (day, app_key)
+            );
+            CREATE TABLE IF NOT EXISTS accounting_periods (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                scope TEXT NOT NULL,
+                started_at REAL NOT NULL,
+                ended_at REAL NOT NULL,
+                reason TEXT NOT NULL DEFAULT ''
             );
             CREATE INDEX IF NOT EXISTS idx_monthly_month ON monthly(month);
             CREATE INDEX IF NOT EXISTS idx_daily_day ON daily(day);
+            CREATE INDEX IF NOT EXISTS idx_accounting_periods_time
+                ON accounting_periods(started_at, ended_at);
             """
         )
+        self._migrate_schema()
         self._conn.commit()
+
+    def _table_columns(self, table: str) -> set[str]:
+        if self._conn is None:
+            return set()
+        if table not in ("monthly", "daily", "accounting_periods", "apps"):
+            return set()
+        try:
+            rows = self._conn.execute(f"PRAGMA table_info({table})").fetchall()
+        except sqlite3.Error:
+            return set()
+        return {str(row["name"]) for row in rows}
+
+    def _has_table(self, table: str) -> bool:
+        if self._conn is None:
+            return False
+        try:
+            row = self._conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?",
+                (table,),
+            ).fetchone()
+        except sqlite3.Error:
+            return False
+        return row is not None
+
+    def _migrate_schema(self) -> None:
+        """Safely upgrade databases created before UDP accounting existed."""
+        if self._conn is None:
+            return
+        for table in ("monthly", "daily"):
+            columns = self._table_columns(table)
+            if not columns:
+                continue
+            if "udp_down" not in columns:
+                self._conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN udp_down INTEGER NOT NULL DEFAULT 0"
+                )
+            if "udp_up" not in columns:
+                self._conn.execute(
+                    f"ALTER TABLE {table} ADD COLUMN udp_up INTEGER NOT NULL DEFAULT 0"
+                )
 
     def _connect(self) -> None:
         try:
@@ -239,36 +305,44 @@ class UsageStore:
         up: int,
         start: float,
         end: float,
+        udp_down: int = 0,
+        udp_up: int = 0,
+        udp_scope: str | None = None,
     ) -> None:
-        if not app_key or (down <= 0 and up <= 0):
+        down = max(0, int(down or 0))
+        up = max(0, int(up or 0))
+        udp_down = max(0, int(udp_down or 0))
+        udp_up = max(0, int(udp_up or 0))
+        if not app_key or (down <= 0 and up <= 0 and udp_down <= 0 and udp_up <= 0):
             return
         if not self._ensure_writer():
             return
         if self._conn is None:
             return
+        try:
+            self._migrate_schema()
+        except sqlite3.Error:
+            pass
         segments = self._segments(start, end)
         daily: dict[str, list[int]] = {}
         monthly: dict[str, list[int]] = {}
-        allocated_down = 0
-        allocated_up = 0
+        allocated = [0, 0, 0, 0]
+        totals = [down, up, udp_down, udp_up]
         for index, (ts, fraction) in enumerate(segments):
             moment = datetime.fromtimestamp(ts)
             day_key = moment.strftime("%Y-%m-%d")
             month_key = moment.strftime("%Y-%m")
             if index == len(segments) - 1:
-                d_down = max(0, down - allocated_down)
-                d_up = max(0, up - allocated_up)
+                values = [max(0, totals[i] - allocated[i]) for i in range(4)]
             else:
-                d_down = int(down * fraction)
-                d_up = int(up * fraction)
-            allocated_down += d_down
-            allocated_up += d_up
-            daily.setdefault(day_key, [0, 0])
-            monthly.setdefault(month_key, [0, 0])
-            daily[day_key][0] += d_down
-            daily[day_key][1] += d_up
-            monthly[month_key][0] += d_down
-            monthly[month_key][1] += d_up
+                values = [int(totals[i] * fraction) for i in range(4)]
+            for i in range(4):
+                allocated[i] += values[i]
+            daily.setdefault(day_key, [0, 0, 0, 0])
+            monthly.setdefault(month_key, [0, 0, 0, 0])
+            for i in range(4):
+                daily[day_key][i] += values[i]
+                monthly[month_key][i] += values[i]
         try:
             with self._lock, self._conn:
                 # The UI may have released the writer role while this sample
@@ -292,27 +366,164 @@ class UsageStore:
                 for day_key, values in daily.items():
                     self._conn.execute(
                         """
-                        INSERT INTO daily(day, app_key, down, up) VALUES (?, ?, ?, ?)
+                        INSERT INTO daily(day, app_key, down, up, udp_down, udp_up)
+                        VALUES (?, ?, ?, ?, ?, ?)
                         ON CONFLICT(day, app_key) DO UPDATE SET
                             down = daily.down + excluded.down,
-                            up = daily.up + excluded.up
+                            up = daily.up + excluded.up,
+                            udp_down = daily.udp_down + excluded.udp_down,
+                            udp_up = daily.udp_up + excluded.udp_up
                         """,
-                        (day_key, app_key, values[0], values[1]),
+                        (
+                            day_key,
+                            app_key,
+                            values[0],
+                            values[1],
+                            values[2],
+                            values[3],
+                        ),
                     )
                 for month_key, values in monthly.items():
                     self._conn.execute(
                         """
-                        INSERT INTO monthly(month, app_key, down, up) VALUES (?, ?, ?, ?)
+                        INSERT INTO monthly(month, app_key, down, up, udp_down, udp_up)
+                        VALUES (?, ?, ?, ?, ?, ?)
                         ON CONFLICT(month, app_key) DO UPDATE SET
                             down = monthly.down + excluded.down,
-                            up = monthly.up + excluded.up
+                            up = monthly.up + excluded.up,
+                            udp_down = monthly.udp_down + excluded.udp_down,
+                            udp_up = monthly.udp_up + excluded.udp_up
                         """,
-                        (month_key, app_key, values[0], values[1]),
+                        (
+                            month_key,
+                            app_key,
+                            values[0],
+                            values[1],
+                            values[2],
+                            values[3],
+                        ),
                     )
         except sqlite3.Error as exc:
             self.last_error = str(exc)
 
+    def record_period(
+        self,
+        scope: str,
+        started_at: float,
+        ended_at: float,
+        reason: str = "",
+    ) -> None:
+        """Record a time range in which UDP accounting had this scope."""
+        if scope not in UDP_USAGE_SCOPES:
+            return
+        if not self._ensure_writer():
+            return
+        if self._conn is None:
+            return
+        start = float(started_at)
+        end = float(ended_at)
+        if end < start:
+            start, end = end, start
+        if end <= start:
+            end = start + 0.001
+        reason_text = str(reason or "")[:64]
+        try:
+            with self._lock, self._conn:
+                if not self.is_writer:
+                    return
+                last = self._conn.execute(
+                    "SELECT id, scope, ended_at, reason FROM accounting_periods "
+                    "ORDER BY id DESC LIMIT 1"
+                ).fetchone()
+                if (
+                    last is not None
+                    and str(last["scope"]) == scope
+                    and str(last["reason"] or "") == reason_text
+                    and start <= float(last["ended_at"]) + 30.0
+                    and end >= float(last["ended_at"])
+                ):
+                    self._conn.execute(
+                        "UPDATE accounting_periods SET ended_at = MAX(ended_at, ?) "
+                        "WHERE id = ?",
+                        (end, int(last["id"])),
+                    )
+                else:
+                    self._conn.execute(
+                        "INSERT INTO accounting_periods(scope, started_at, ended_at, reason) "
+                        "VALUES (?, ?, ?, ?)",
+                        (scope, start, end, reason_text),
+                    )
+        except sqlite3.Error as exc:
+            self.last_error = str(exc)
+
+    def _periods(self, start: float, end: float) -> list[tuple[str, float, float]]:
+        if self._conn is None or not self._has_table("accounting_periods"):
+            return []
+        try:
+            with self._lock:
+                rows = self._conn.execute(
+                    "SELECT scope, started_at, ended_at FROM accounting_periods "
+                    "WHERE ended_at > ? AND started_at < ? ORDER BY started_at, id",
+                    (float(start), float(end)),
+                ).fetchall()
+        except sqlite3.Error as exc:
+            self.last_error = str(exc)
+            return []
+        return [
+            (str(row["scope"]), float(row["started_at"]), float(row["ended_at"]))
+            for row in rows
+        ]
+
+    def coverage_scope(self, start_ts: float, end_ts: float) -> str:
+        """Derive tcp_only / partial / tcp_plus_udp_l3 for a time range."""
+        start = float(start_ts)
+        end = float(end_ts)
+        if end <= start:
+            return USAGE_MEASURED_SCOPE
+        periods = self._periods(start, end)
+        if not periods:
+            return USAGE_MEASURED_SCOPE
+        if any(scope != USAGE_SCOPE_TCP_PLUS_UDP_L3 for scope, _, _ in periods):
+            return USAGE_SCOPE_PARTIAL
+        cursor = start
+        for _scope, p_start, p_end in periods:
+            begin = max(p_start, start)
+            finish = min(p_end, end)
+            if finish <= begin:
+                continue
+            allowed = (
+                _SCOPE_EDGE_TOLERANCE if cursor == start else _SCOPE_GAP_TOLERANCE
+            )
+            if begin - cursor > allowed:
+                return USAGE_SCOPE_PARTIAL
+            if finish > cursor:
+                cursor = finish
+        if end - cursor > _SCOPE_EDGE_TOLERANCE:
+            return USAGE_SCOPE_PARTIAL
+        return USAGE_SCOPE_TCP_PLUS_UDP_L3
+
+    @staticmethod
+    def _month_bounds(month: str) -> tuple[float, float] | None:
+        try:
+            year_str, month_str = str(month).split("-", 1)
+            year, month_number = int(year_str), int(month_str)
+            start = datetime(year, month_number, 1).timestamp()
+            if month_number == 12:
+                next_start = datetime(year + 1, 1, 1).timestamp()
+            else:
+                next_start = datetime(year, month_number + 1, 1).timestamp()
+        except (ValueError, TypeError):
+            return None
+        return start, min(next_start, time.time())
+
+    def month_scope(self, month: str) -> str:
+        bounds = self._month_bounds(month)
+        if bounds is None:
+            return USAGE_MEASURED_SCOPE
+        return self.coverage_scope(*bounds)
+
     def month_totals(self, month: str) -> tuple[int, int]:
+        """TCP payload totals for a month (unchanged legacy contract)."""
         if self._conn is None:
             return 0, 0
         try:
@@ -327,30 +538,61 @@ class UsageStore:
             self.last_error = str(exc)
             return 0, 0
 
+    def month_udp_totals(self, month: str) -> tuple[int, int]:
+        """UDP IP-layer totals for a month (0, 0 on databases predating UDP)."""
+        if self._conn is None:
+            return 0, 0
+        columns = self._table_columns("monthly")
+        if "udp_down" not in columns or "udp_up" not in columns:
+            return 0, 0
+        try:
+            with self._lock:
+                row = self._conn.execute(
+                    "SELECT COALESCE(SUM(udp_down),0) AS d, COALESCE(SUM(udp_up),0) AS u "
+                    "FROM monthly WHERE month = ?",
+                    (month,),
+                ).fetchone()
+            return int(row["d"] or 0), int(row["u"] or 0)
+        except sqlite3.Error as exc:
+            self.last_error = str(exc)
+            return 0, 0
+
     def monthly(self, month: str) -> list[dict]:
         if self._conn is None:
             return []
+        columns = self._table_columns("monthly")
+        has_udp = "udp_down" in columns and "udp_up" in columns
+        udp_select = (
+            "m.udp_down, m.udp_up" if has_udp else "0 AS udp_down, 0 AS udp_up"
+        )
+        order_select = (
+            "(m.down + m.up + m.udp_down + m.udp_up)" if has_udp else "(m.down + m.up)"
+        )
         try:
             with self._lock:
                 rows = self._conn.execute(
-                    """
+                    f"""
                     SELECT m.app_key, COALESCE(a.name, '') AS name,
                            COALESCE(a.exe, '') AS exe, m.down, m.up,
+                           {udp_select},
                            COALESCE(a.last_seen, 0) AS last_seen
                     FROM monthly m
                     LEFT JOIN apps a ON a.app_key = m.app_key
                     WHERE m.month = ?
-                    ORDER BY (m.down + m.up) DESC, name COLLATE NOCASE
+                    ORDER BY {order_select} DESC, name COLLATE NOCASE
                     """,
                     (month,),
                 ).fetchall()
         except sqlite3.Error as exc:
             self.last_error = str(exc)
             return []
+        scope = self.month_scope(month)
         result = []
         for row in rows:
             down = int(row["down"] or 0)
             up = int(row["up"] or 0)
+            udp_down = int(row["udp_down"] or 0)
+            udp_up = int(row["udp_up"] or 0)
             result.append(
                 {
                     "app_key": row["app_key"],
@@ -358,7 +600,11 @@ class UsageStore:
                     "exe": row["exe"] or "",
                     "down": down,
                     "up": up,
-                    "total": down + up,
+                    "udp_down": udp_down,
+                    "udp_up": udp_up,
+                    "total": down + up + udp_down + udp_up,
+                    "tcp_total": down + up,
+                    "measured_scope": scope,
                     "last_seen": float(row["last_seen"] or 0),
                 }
             )
@@ -373,11 +619,19 @@ class UsageStore:
             return []
         if self._conn is None:
             return []
+        columns = self._table_columns("daily")
+        has_udp = "udp_down" in columns and "udp_up" in columns
+        udp_select = (
+            "COALESCE(SUM(udp_down),0) AS ud, COALESCE(SUM(udp_up),0) AS uu"
+            if has_udp
+            else "0 AS ud, 0 AS uu"
+        )
         try:
             with self._lock:
                 rows = self._conn.execute(
-                    """
-                    SELECT day, COALESCE(SUM(down),0) AS d, COALESCE(SUM(up),0) AS u
+                    f"""
+                    SELECT day, COALESCE(SUM(down),0) AS d, COALESCE(SUM(up),0) AS u,
+                           {udp_select}
                     FROM daily
                     WHERE day LIKE ?
                     GROUP BY day
@@ -387,12 +641,29 @@ class UsageStore:
         except sqlite3.Error as exc:
             self.last_error = str(exc)
             return []
-        by_day = {row["day"]: (int(row["d"] or 0), int(row["u"] or 0)) for row in rows}
+        by_day = {
+            row["day"]: (
+                int(row["d"] or 0),
+                int(row["u"] or 0),
+                int(row["ud"] or 0),
+                int(row["uu"] or 0),
+            )
+            for row in rows
+        }
         result = []
         for day_number in range(1, days_in_month + 1):
             day_key = f"{month}-{day_number:02d}"
-            down, up = by_day.get(day_key, (0, 0))
-            result.append({"day": day_key, "down": down, "up": up, "total": down + up})
+            down, up, udp_down, udp_up = by_day.get(day_key, (0, 0, 0, 0))
+            result.append(
+                {
+                    "day": day_key,
+                    "down": down,
+                    "up": up,
+                    "udp_down": udp_down,
+                    "udp_up": udp_up,
+                    "total": down + up,
+                }
+            )
         return result
 
     def months(self) -> list[str]:
@@ -423,6 +694,13 @@ class UsageStore:
                     return
                 self._conn.execute("DELETE FROM monthly WHERE month = ?", (month,))
                 self._conn.execute("DELETE FROM daily WHERE day LIKE ?", (f"{month}-%",))
+                bounds = self._month_bounds(month)
+                if bounds is not None and self._has_table("accounting_periods"):
+                    self._conn.execute(
+                        "DELETE FROM accounting_periods "
+                        "WHERE ended_at > ? AND started_at < ?",
+                        (bounds[0], bounds[1]),
+                    )
         except sqlite3.Error as exc:
             self.last_error = str(exc)
 
@@ -441,11 +719,22 @@ class UsageStore:
                     return
                 self._conn.execute("DELETE FROM monthly WHERE month < ?", (cutoff_month,))
                 self._conn.execute("DELETE FROM daily WHERE day < ?", (cutoff_day,))
+                if self._has_table("accounting_periods"):
+                    try:
+                        year, mon = (int(part) for part in cutoff_month.split("-", 1))
+                        cutoff_ts = datetime(year, mon, 1).timestamp()
+                    except (ValueError, TypeError):
+                        cutoff_ts = time.time() - max(1, months) * 31 * 86400
+                    self._conn.execute(
+                        "DELETE FROM accounting_periods WHERE ended_at < ?",
+                        (cutoff_ts,),
+                    )
         except sqlite3.Error as exc:
             self.last_error = str(exc)
 
     def export_csv(self, path: Path, month: str) -> int:
         rows = self.monthly(month)
+        scope = self.month_scope(month)
         with open(path, "w", encoding="utf-8-sig", newline="") as f:
             writer = csv.writer(f)
             writer.writerow(
@@ -456,8 +745,11 @@ class UsageStore:
                     "executable",
                     "download_bytes",
                     "upload_bytes",
+                    "udp_download_bytes",
+                    "udp_upload_bytes",
                     "total_bytes",
                     "last_seen",
+                    "measured_scope",
                 ]
             )
             for row in rows:
@@ -472,14 +764,31 @@ class UsageStore:
                         row["exe"],
                         row["down"],
                         row["up"],
+                        row.get("udp_down", 0),
+                        row.get("udp_up", 0),
                         row["total"],
                         last_seen,
+                        row.get("measured_scope", scope),
                     ]
                 )
             total_down = sum(row["down"] for row in rows)
             total_up = sum(row["up"] for row in rows)
+            total_udp_down = sum(int(row.get("udp_down", 0)) for row in rows)
+            total_udp_up = sum(int(row.get("udp_up", 0)) for row in rows)
             writer.writerow(
-                ["TOTAL", "", "", "", total_down, total_up, total_down + total_up, ""]
+                [
+                    "TOTAL",
+                    "",
+                    "",
+                    "",
+                    total_down,
+                    total_up,
+                    total_udp_down,
+                    total_udp_up,
+                    total_down + total_up + total_udp_down + total_udp_up,
+                    "",
+                    scope,
+                ]
             )
         return len(rows)
 

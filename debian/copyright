@@ -19,7 +19,7 @@ License: GPL-3+
  On Debian systems, the complete text of the GNU General Public License
  version 3 can be found in /usr/share/common-licenses/GPL-3.
 
-Files: data/network-monitor.metainfo.xml
+Files: data/com.networkmonitor.app.metainfo.xml
 Copyright: 2026 Asem Shahen
 License: CC0-1.0
  To the extent possible under law, the author has waived all copyright and

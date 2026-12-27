@@ -22,6 +22,38 @@ def fmt_rate(bps: float, unit_auto: bool = True) -> str:
     return f"{v / 1024 ** 3:0.2f} GB/s"
 
 
+TCP_ONLY_MARKER = "*"
+
+
+def speed_text(row: dict, key: str) -> str:
+    """Format a live speed row without presenting unmeasured UDP as zero.
+
+    * With a verified optional UDP accounting coverage (``full``/``partial``)
+      the cell shows TCP plus UDP/QUIC at the IP layer, tagged with a short
+      marker so headers-included bytes are never confused with TCP payload
+      counters.  Partial coverage is explicitly labelled.
+    * Without UDP accounting, a pure-UDP application has no measured speed
+      at all and shows "speed unavailable"; a mixed TCP+UDP application shows
+      its measured TCP speed marked with ``*``.
+    """
+    coverage = str(row.get("udp_coverage") or "none")
+    if coverage in ("full", "partial") and row.get("udp_rate_here"):
+        udp_key = "udp_down_bps" if key == "down_bps" else "udp_up_bps"
+        total = float(row.get(key, 0.0) or 0.0) + float(row.get(udp_key, 0.0) or 0.0)
+        marker = tr(
+            "speed.udp_full_marker"
+            if coverage == "full"
+            else "speed.udp_partial_marker"
+        )
+        return f"{fmt_rate(total)} {marker}"
+    if row.get("has_unmeasured") and not row.get("tcp_sockets"):
+        return tr("status.speed_unavailable")
+    text = fmt_rate(row.get(key, 0))
+    if row.get("has_unmeasured"):
+        return f"{text} {TCP_ONLY_MARKER}"
+    return text
+
+
 def fmt_bytes(n: int | float) -> str:
     """تحويل حجم بالبايت إلى نص مقروء."""
     try:

@@ -15,6 +15,13 @@
 - `SHA256SUMS` — بصمات الملفات.
 - `SHA256SUMS.asc` — توقيع GPG منفصل للبصمات (عند إعداد مفتاح التوقيع في CI).
 
+تتضمّن حزم `.deb` و`.rpm` وحزمة AUR وحدة الخدمة النظامية الاختيارية
+`/usr/lib/systemd/system/network-monitor-accounting.service` لمحاسبة UDP/QUIC،
+لكنها **لا تُفعّلها ولا تُشغّلها** عند التثبيت. تبقى محاسبة UDP معطّلة
+افتراضيًا في التطبيق، ولا يتغير سلوك TCP فقط حتى يفعّل المستخدم الخدمة
+(`sudo systemctl enable --now network-monitor-accounting.service`) والإعداد في
+الواجهة. راجع `README_AR.md` و`docs/UDP_ACCOUNTING_DESIGN_AR.md`.
+
 ## البناء محليًا
 
 يتطلب البناء اتصالًا بالإنترنت في أول مرة فقط، لتنزيل Python المحمول وحزم

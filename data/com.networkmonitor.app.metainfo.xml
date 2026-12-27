@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>network-monitor.desktop</id>
+  <id>com.networkmonitor.app.desktop</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <name>Network Monitor</name>
@@ -10,9 +10,11 @@
   <description>
     <p>Network Monitor shows accurate live download and upload speeds for every application using native Netlink counters, active connections, executable paths, session totals, and monthly/daily usage. It can block selected applications with cgroup v2 and nftables through a polkit-authenticated helper.</p>
     <p>The Security &amp; Threats tab adds local heuristics for temporary executable paths, common mining ports, and upload spikes. It can optionally query AbuseIPDB, VirusTotal, and MalwareBazaar with the user's own API keys, cache results locally in SQLite, and block remote IPs or applications after confirmation.</p>
+    <p>By default all speeds and usage totals are explicitly TCP-only. An optional, disabled-by-default UDP/QUIC accounting service uses cgroup v2 and nftables (without eBPF) to measure UDP per application at the IP layer, keeping TCP and UDP separate and labelling full, partial, and gap coverage honestly.</p>
     <p>The interface is available in English and Arabic, with full RTL support.</p>
     <p xml:lang="ar">يعرض مراقب الشبكة سرعات التنزيل والرفع اللحظية الدقيقة لكل تطبيق عبر عدّادات Netlink الأصلية، والاتصالات النشطة، ومسارات الملفات التنفيذية، وإجماليات الجلسة، والاستهلاك الشهري واليومي. ويمكنه حظر التطبيقات المحددة عبر cgroup v2 وnftables من خلال مساعد محمي بمصادقة polkit.</p>
     <p xml:lang="ar">يضيف تبويب الأمان والتهديدات فحصًا محليًا للمسارات التنفيذية المؤقتة ومنافذ التعدين الشائعة وارتفاعات الرفع المفاجئة. ويمكنه اختياريًا الاستعلام من AbuseIPDB وVirusTotal وMalwareBazaar باستخدام مفاتيح API الخاصة بالمستخدم، وتخزين النتائج محليًا في SQLite، وحظر عناوين IP البعيدة أو التطبيقات بعد التأكيد.</p>
+    <p xml:lang="ar">افتراضيًا تكون كل السرعات وإجماليات الاستهلاك موسومة صراحةً بأنها TCP فقط. وتتوفر خدمة اختيارية معطّلة افتراضيًا لمحاسبة UDP/QUIC عبر cgroup v2 وnftables (بدون eBPF)، تقيس UDP لكل تطبيق عند طبقة IP وتفصل TCP عن UDP وتوسم التغطية الكاملة والجزئية والفجوات بصدق.</p>
     <p xml:lang="ar">الواجهة متاحة بالإنجليزية والعربية مع دعم كامل للكتابة من اليمين إلى اليسار.</p>
   </description>
   <screenshots>
@@ -47,7 +49,7 @@
       <caption xml:lang="ar">التطبيقات المحظورة مع التطبيق وإلغاء الحظر والاستيراد والتصدير</caption>
     </screenshot>
   </screenshots>
-  <launchable type="desktop-id">network-monitor.desktop</launchable>
+  <launchable type="desktop-id">com.networkmonitor.app.desktop</launchable>
   <url type="homepage">https://github.com/AsemShahen/NetworkMonitor</url>
   <url type="bugtracker">https://github.com/AsemShahen/NetworkMonitor/issues</url>
   <url type="vcs-browser">https://github.com/AsemShahen/NetworkMonitor</url>
@@ -76,6 +78,7 @@
     <binary>network-monitor</binary>
   </provides>
   <releases>
+    <release version="1.1.1" date="2026-12-27"/>
     <release version="1.1.0" date="2026-11-09"/>
     <release version="1.0.9" date="2026-11-07"/>
     <release version="1.0.8" date="2026-11-07"/>

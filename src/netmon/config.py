@@ -55,6 +55,7 @@ class ConfigStore:
         "keep_usage": True,
         "background_collector": False,
         "collector_interval_ms": 5000,
+        "udp_accounting": "off",
         "group_cgroups": True,
         "recent_seconds": 300,
         "usage_retention_months": 24,
@@ -104,6 +105,14 @@ class ConfigStore:
         except (TypeError, ValueError):
             interval = 5000
         self.data["collector_interval_ms"] = max(1000, min(60000, interval))
+        udp_value = self.data.get("udp_accounting", "off")
+        if isinstance(udp_value, bool):
+            udp_value = "on" if udp_value else "off"
+        udp_text = str(udp_value or "off").strip().lower()
+        if udp_text in ("true", "1", "yes", "enabled", "on"):
+            self.data["udp_accounting"] = "on"
+        else:
+            self.data["udp_accounting"] = "off"
 
         if self.data.get("security_ip_provider") not in ("abuseipdb", "virustotal"):
             self.data["security_ip_provider"] = "abuseipdb"

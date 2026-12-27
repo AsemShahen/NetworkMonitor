@@ -20,9 +20,9 @@ makepkg -si
 
 The current `PKGBUILD` uses:
 
-- Version: `1.1.0`
-- Source: `https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.0/network-monitor_1.1.0_amd64.deb`
-- SHA-256: `02749e5dbe4e026ff45776deb771410c0255a7d98cb94efcc2e3dab1303f6a4a`
+- Version: `1.1.1`
+- Source: `https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.1/network-monitor_1.1.1_amd64.deb`
+- SHA-256: `5d76bd81729ab9e8ee38c7b8110085c1323e00337b320a85038ec3e99ac03852`
 
 ## Submit to AUR
 
@@ -41,7 +41,7 @@ The current `PKGBUILD` uses:
 
    ```bash
    git add PKGBUILD .SRCINFO network-monitor-qt-bin.install
-   git commit -m "Initial import: network-monitor-qt-bin 1.1.0"
+   git commit -m "Initial import: network-monitor-qt-bin 1.1.1"
    git push
    ```
 

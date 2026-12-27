@@ -35,8 +35,8 @@ from netmon.updater import (
     select_asset,
     version_tuple,
 )
-from netmon.usage import UsageStore
-from netmon.util import fmt_rate, pretty_name
+from netmon.usage import USAGE_MEASURED_SCOPE, UsageStore
+from netmon.util import fmt_rate, pretty_name, speed_text
 
 
 SS_TCP = """State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
@@ -172,6 +172,31 @@ class TestFormatting(unittest.TestCase):
         self.assertIn("KB/s", fmt_rate(1500))
         self.assertIn("MB/s", fmt_rate(2_500_000))
         self.assertTrue(fmt_rate(0).startswith("0"))
+
+    def test_speed_text_is_honest_about_unmeasured_udp(self) -> None:
+        set_language("en")
+        udp_only = {
+            "has_unmeasured": True,
+            "tcp_sockets": 0,
+            "down_bps": 1234.0,
+            "up_bps": 5678.0,
+        }
+        self.assertEqual(speed_text(udp_only, "down_bps"), tr("status.speed_unavailable"))
+        mixed = {
+            "has_unmeasured": True,
+            "tcp_sockets": 2,
+            "down_bps": 1500.0,
+            "up_bps": 0.0,
+        }
+        self.assertTrue(speed_text(mixed, "down_bps").endswith(" *"))
+        self.assertIn("KB/s", speed_text(mixed, "down_bps"))
+        tcp_only = {
+            "has_unmeasured": False,
+            "tcp_sockets": 2,
+            "down_bps": 1500.0,
+            "up_bps": 0.0,
+        }
+        self.assertFalse(speed_text(tcp_only, "down_bps").endswith("*"))
 
     def test_pretty_name_word_boundary(self) -> None:
         self.assertEqual(pretty_name("waterfox-bin", "/opt/waterfox/waterfox-bin"), "Waterfox")
@@ -344,6 +369,27 @@ class TestI18n(unittest.TestCase):
             )
             self.assertNotEqual(tr("update.error.distro"), "update.error.distro")
 
+    def test_udp_honesty_labels_exist_in_both_languages(self) -> None:
+        for code in ("en", "ar"):
+            set_language(code)
+            for key in (
+                "card.down.hint",
+                "card.up.hint",
+                "card.total.hint",
+                "card.month.hint",
+                "table.tooltip.udp_tcp_only",
+                "status.udp_excluded",
+                "usage.note.udp_active",
+            ):
+                self.assertNotEqual(tr(key), key)
+            self.assertIn("TCP", tr("card.down.hint"))
+            self.assertIn("TCP", tr("card.total.hint"))
+            self.assertIn("TCP", tr("table.tooltip.udp_tcp_only"))
+            self.assertIn("TCP", tr("usage.note"))
+            self.assertNotEqual(tr("usage.tooltip"), "usage.tooltip")
+            self.assertNotEqual(tr("usage.card.hint"), "usage.card.hint")
+        set_language("en")
+
     def test_collector_labels_exist_in_both_languages(self) -> None:
         for code in ("en", "ar"):
             set_language(code)
@@ -451,6 +497,8 @@ class TestUsageStore(unittest.TestCase):
         self.assertIn("flatpak:org.example.App", text)
         self.assertIn("1234", text)
         self.assertIn("TOTAL", text)
+        self.assertIn("measured_scope", text)
+        self.assertIn(USAGE_MEASURED_SCOPE, text)
         self.store.reset_month("2024-03")
         self.assertEqual(self.store.month_totals("2024-03"), (0, 0))
 

@@ -157,7 +157,7 @@ QMainWindow, QDialog, QScrollArea {{
 QScrollArea {{
     border: none;
 }}
-QWidget#settingsPage, QWidget#tabPage {{
+QWidget#settingsPage, QWidget#tabPage, QWidget#securityPage {{
     background: transparent;
 }}
 

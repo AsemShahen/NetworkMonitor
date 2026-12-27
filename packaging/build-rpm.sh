@@ -30,12 +30,16 @@ find "$ROOTFS/opt/network-monitor" -type f \( -name '*.pyc' -o -name '*.pyo' \) 
 
 install -Dm755 "$ROOT/bin/network-monitor-helper" \
     "$ROOTFS/usr/libexec/network-monitor/network-monitor-helper"
-install -Dm644 "$ROOT/data/network-monitor.desktop" \
-    "$ROOTFS/usr/share/applications/network-monitor.desktop"
-install -Dm644 "$ROOT/data/network-monitor.metainfo.xml" \
-    "$ROOTFS/usr/share/metainfo/network-monitor.metainfo.xml"
+install -Dm644 "$ROOT/data/com.networkmonitor.app.desktop" \
+    "$ROOTFS/usr/share/applications/com.networkmonitor.app.desktop"
+install -Dm644 "$ROOT/data/network-monitor-accounting.service" \
+    "$ROOTFS/usr/lib/systemd/system/network-monitor-accounting.service"
+install -Dm644 "$ROOT/data/com.networkmonitor.app.metainfo.xml" \
+    "$ROOTFS/usr/share/metainfo/com.networkmonitor.app.metainfo.xml"
 install -Dm644 "$ROOT/data/org.networkmonitor.helper.policy" \
     "$ROOTFS/usr/share/polkit-1/actions/org.networkmonitor.helper.policy"
+install -Dm644 "$ROOT/data/network-monitor.1" \
+    "$ROOTFS/usr/share/man/man1/network-monitor.1"
 
 for size in 64 128 256 512; do
     install -Dm644 "$ROOT/data/network-monitor-${size}.png" \

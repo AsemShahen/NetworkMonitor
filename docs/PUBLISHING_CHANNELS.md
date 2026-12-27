@@ -108,9 +108,9 @@ These channels are the closest route to listing inside GNOME Software, KDE
 Discover, and Ubuntu App Center because those stores read the distribution
 repositories.
 
-Note: the current AppStream ID is `network-monitor.desktop`, which is not a
-reverse-DNS ID. Fedora accepts relaxed validation, but the ID must become
-something like `com.networkmonitor.app.desktop` before a Flathub submission.
+Note: the current AppStream ID is `com.networkmonitor.app.desktop`, a
+reverse-DNS ID. The desktop file and AppStream metadata pass strict validation
+without warnings and are ready for a Flathub submission.
 
 ## Phase 2: Snap Store
 

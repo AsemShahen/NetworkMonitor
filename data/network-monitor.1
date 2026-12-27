@@ -1,15 +1,41 @@
-.TH NETWORK-MONITOR 1 "2026-11-09" "Network Monitor 1.1.0" "User Commands"
+.TH NETWORK-MONITOR 1 "2026-12-27" "Network Monitor 1.1.1" "User Commands"
 .SH NAME
 network-monitor \- per-application network monitor for Linux
 .SH SYNOPSIS
 .B network-monitor
 .RB [ \-\-hidden ]
+.br
+.B network-monitor \-\-collector
+.RB [ \-\-interval
+.IR ms ]
+.br
+.B network-monitor \-\-accounting-service
+.RB [ \-\-socket
+.IR path ]
+.RB [ \-\-check ]
 .SH DESCRIPTION
 .B Network Monitor
 shows live download and upload speeds for each application by reading native
 Netlink counters.  It lists active connections, executable paths, session
 totals, and monthly and daily usage.  Selected applications can be blocked with
 cgroup v2 and nftables through a polkit-authenticated helper.
+.PP
+By default all speeds, aggregates, charts, and CSV totals are TCP only, and
+this is stated explicitly in the interface.  UDP/QUIC sockets have no reliable
+kernel byte counters through sock_diag, so UDP-only applications show their
+speed as unavailable instead of a misleading zero.
+.PP
+An optional UDP/QUIC accounting module is available and disabled by default.
+It does not use eBPF.  When enabled, a separate system service measures UDP
+(including QUIC) per application at the IP layer through cgroup v2 and
+nftables; IP and UDP headers are included.  Values are kept separate from TCP,
+and coverage is labelled full or partial.  Sockets opened before a process was
+moved into its accounting cgroup may not be counted, loopback and forwarded
+or unassociated packets are excluded, and intervals without polling are marked
+as gaps rather than attributed.  If the service is unavailable the
+application returns to its TCP-only presentation.  The service uses its own
+cgroup tree and nftables table, does not write to user directories, and
+stores no administrator password.
 .PP
 The Security & Threats tab adds local heuristics for temporary executable
 paths, common mining ports, and upload spikes.  Optional reputation checks for
@@ -27,13 +53,28 @@ minimize-to-tray option is enabled.
 .TP
 .B \-\-collector
 Run the headless usage collector instead of the graphical interface.
+.TP
+.B \-\-accounting-service
+Run the privileged UDP/QUIC accounting service.  This is intended for the
+systemd unit
+.IR network-monitor-accounting.service ,
+which is installed but not enabled or started by default.  Enable it once with
+.BR "systemctl enable --now network-monitor-accounting.service" ,
+then enable the feature in the application's Settings.  Must be started as
+root.
+.TP
+.B \-\-check
+With
+.BR \-\-accounting-service ,
+print capability diagnostics as JSON and exit.
 .SH FILES
 .TP
 .I ~/.config/network-monitor/config.json
 User preferences.
 .TP
 .I ~/.local/share/network-monitor/usage.db
-Monthly and daily usage database.
+Monthly and daily usage database, including separate TCP and optional UDP/IP
+byte columns and accounting coverage periods.
 .TP
 .I ~/.local/share/network-monitor/blocklist.json
 Persistent blocklist.
@@ -43,8 +84,23 @@ Cached security reputation results.
 .TP
 .I /usr/share/polkit-1/actions/org.networkmonitor.helper.policy
 PolicyKit action used by the privileged blocking helper.
+.TP
+.I /usr/lib/systemd/system/network-monitor-accounting.service
+Optional systemd unit for UDP/QUIC accounting.  It is not enabled by the
+package installation.
+.TP
+.I /run/network-monitor/accounting.sock
+Unix socket used by the optional accounting service; callers are identified by
+.IR SO_PEERCRED .
+.TP
+.I /sys/fs/cgroup/network-monitor-accounting/
+Dedicated cgroup v2 tree used by the optional accounting service, separate
+from the blocking helper's
+.IR network-monitor/
+tree.
 .SH SEE ALSO
 .BR nft (8),
-.BR pkexec (1)
+.BR pkexec (1),
+.BR systemctl (1)
 .SH AUTHOR
 AL-Asem Software By Asem Shahen.

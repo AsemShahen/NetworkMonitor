@@ -14,9 +14,16 @@ privileged helper uses the system `python3`.
 - A Wayland or X11 desktop.
 
 Without Netlink or `ss`, Network Monitor still discovers connections from
-`/proc/net` but cannot show byte counters. UDP/QUIC sockets are always shown as
-“speed unavailable” because the kernel does not expose reliable byte counters
-for them.
+`/proc/net` but cannot show byte counters. By default UDP-only apps are shown
+as “speed unavailable” because the kernel does not expose reliable UDP byte
+counters through sock_diag. Aggregate speeds, session/month totals, charts,
+and CSV exports are TCP-only; mixed TCP+UDP rows mark their measured TCP speed
+with `*`, and CSV exports include `measured_scope=tcp_only`.
+
+An optional, disabled-by-default UDP/QUIC accounting module is described in
+[Optional UDP/QUIC accounting](#optional-udpquic-accounting). It needs
+`nftables`, cgroup v2, and the separate `network-monitor-accounting.service`
+system unit.
 
 Install the host tools:
 
@@ -98,7 +105,7 @@ AppImage, `.deb`, `.rpm`, and Flatpak. It verifies `SHA256SUMS` and
 For a manual `/opt` install from 1.0.5 or older, install 1.1.0 once:
 
 ```bash
-tar -xzf NetworkMonitor-1.1.0-linux-x86_64.tar.gz
+tar -xzf NetworkMonitor-1.1.1-linux-x86_64.tar.gz
 sudo ./network-monitor/install.sh
 ```
 
@@ -173,6 +180,62 @@ python3 -m pip install --user PySide6 pyqtgraph numpy pyroute2
 
 Packaged releases do not need this step because the runtime is bundled.
 
+## Optional UDP/QUIC accounting
+
+UDP/QUIC accounting is **off by default** and does not use eBPF. Without it,
+the application stays exactly in its TCP-only mode. The `.deb`, `.rpm`, and
+source installations install the optional `network-monitor-accounting.service`
+unit, but intentionally do **not** enable or start it. Enable it once with
+administrator rights:
+
+```bash
+sudo systemctl enable --now network-monitor-accounting.service
+sudo systemctl status network-monitor-accounting.service
+```
+
+Then turn on **Settings → UDP/QUIC accounting (optional)**. No administrator
+password is stored by the application. The service:
+
+- listens on `/run/network-monitor/accounting.sock` and checks every caller's
+  UID with `SO_PEERCRED`;
+- creates its own cgroup v2 tree under
+  `/sys/fs/cgroup/network-monitor-accounting/<uid>/<leaf>` and its own nftables
+  table `inet network_monitor_acct` (separate from the blocking helper's tree
+  and table);
+- never writes to your home directory or to `usage.db`; the desktop app or the
+  background collector stores the returned counters;
+- counts UDP (including QUIC) per application for IPv4 and IPv6 at the
+  **IP layer**; IP and UDP headers are included, unlike TCP payload counters.
+
+Limits are shown honestly in the interface and in CSV exports:
+
+- Loopback (`lo`), forwarded traffic, tunnel-inner traffic, raw sockets, and
+  kernel traffic without an application socket are not counted.
+- Only sockets belonging to the application's accounting cgroup are counted.
+  Sockets opened before a process was moved into that cgroup are missed, so
+  coverage for moved applications is marked **partial**; coverage is **full**
+  only when the application's processes were already inside the leaf cgroup.
+- On input, nftables must associate a packet with a socket; packets it cannot
+  associate (for example some fragmented or untracked flows) are not counted,
+  and coverage is reported as partial.
+- When the application (or background collector) stops polling, the service
+  rebases its counters after the gap. The silent interval is not attributed to
+  any app and is marked as a gap; later periods remain partial.
+- If the service is not running, not permitted (for example by SELinux on
+  Fedora/RHEL before a policy is added), or `nftables` is missing, the app
+  reports UDP accounting as unavailable and keeps showing TCP-only values with
+  their honest markers.
+
+To stop using it:
+
+```bash
+# also uncheck Settings → UDP/QUIC accounting
+sudo systemctl disable --now network-monitor-accounting.service
+```
+
+If the service is stopped while accounting is enabled, the app simply reports
+it as unavailable and never shows a fake zero.
+
 ## Verify the installation
 
 Open **Settings → Diagnostics**. A working setup shows:
@@ -186,6 +249,11 @@ Sockets: … (TCP …, UDP …)
 If Netlink is unavailable, install `pyroute2` or keep `iproute2` installed so
 the `ss` fallback can provide counters. The final `/proc/net` mode lists
 connections but reports that byte counters are unavailable.
+
+With the optional UDP/QUIC accounting service enabled, **Settings →
+Diagnostics** also shows `UDP accounting: enabled` and the coverage state in
+**Settings → UDP/QUIC accounting**. If the service is stopped, the status line
+shows the reason and the interface returns to TCP-only values.
 
 Monthly and daily usage is stored in
 `~/.local/share/network-monitor/usage.db`. It is counted while Network Monitor

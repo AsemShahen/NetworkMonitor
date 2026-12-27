@@ -1,6 +1,7 @@
 post_install() {
     update-desktop-database -q /usr/share/applications 2>/dev/null || true
     gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
 }
 
 post_upgrade() {
@@ -10,4 +11,5 @@ post_upgrade() {
 post_remove() {
     update-desktop-database -q /usr/share/applications 2>/dev/null || true
     gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
 }

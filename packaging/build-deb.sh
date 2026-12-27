@@ -37,12 +37,17 @@ find "$PKG/opt/network-monitor" -type f \( -name '*.pyc' -o -name '*.pyo' \) -de
 
 install -Dm755 "$ROOT/bin/network-monitor-helper" \
     "$PKG/usr/libexec/network-monitor/network-monitor-helper"
-install -Dm644 "$ROOT/data/network-monitor.desktop" \
-    "$PKG/usr/share/applications/network-monitor.desktop"
-install -Dm644 "$ROOT/data/network-monitor.metainfo.xml" \
-    "$PKG/usr/share/metainfo/network-monitor.metainfo.xml"
+install -Dm644 "$ROOT/data/com.networkmonitor.app.desktop" \
+    "$PKG/usr/share/applications/com.networkmonitor.app.desktop"
+install -Dm644 "$ROOT/data/network-monitor-accounting.service" \
+    "$PKG/usr/lib/systemd/system/network-monitor-accounting.service"
+install -Dm644 "$ROOT/data/com.networkmonitor.app.metainfo.xml" \
+    "$PKG/usr/share/metainfo/com.networkmonitor.app.metainfo.xml"
 install -Dm644 "$ROOT/data/org.networkmonitor.helper.policy" \
     "$PKG/usr/share/polkit-1/actions/org.networkmonitor.helper.policy"
+install -Dm644 "$ROOT/data/network-monitor.1" \
+    "$PKG/usr/share/man/man1/network-monitor.1"
+gzip -9 -n "$PKG/usr/share/man/man1/network-monitor.1"
 install -Dm644 "$ROOT/LICENSE" "$PKG/usr/share/doc/network-monitor/copyright"
 install -Dm644 "$ROOT/LICENSE" "$PKG/usr/share/licenses/network-monitor/LICENSE"
 
@@ -69,6 +74,9 @@ fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
 fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+fi
 exit 0
 POSTINST
 chmod 755 "$PKG/DEBIAN/postinst"
@@ -81,6 +89,9 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 exit 0
 POSTRM
@@ -103,7 +114,9 @@ Description: Netlink-based per-application network monitor with blocking
  application using native Netlink counters, active connections, executable
  paths, session totals, and monthly/daily usage. It can block selected
  applications with cgroup v2 and nftables through a polkit-authenticated
- helper. The interface is available in English and Arabic.
+ helper. Optional UDP/QUIC accounting is installed as a separate systemd
+ service that is disabled by default. The interface is available in English
+ and Arabic.
 CONTROL
 
 dpkg-deb --build --root-owner-group "$PKG" "$OUT"

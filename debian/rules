@@ -8,9 +8,12 @@ export PYBUILD_NAME = network-monitor
 override_dh_auto_test:
 ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	PYTHONPATH=src python3 -m pytest -q tests
-	desktop-file-validate data/network-monitor.desktop
-	appstreamcli validate --no-net data/network-monitor.metainfo.xml || test $$? -eq 3
+	desktop-file-validate data/com.networkmonitor.app.desktop
+	appstreamcli validate --no-net data/com.networkmonitor.app.metainfo.xml
 endif
+
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
 
 override_dh_auto_install:
 	dh_auto_install --destdir=debian/network-monitor
@@ -18,10 +21,12 @@ override_dh_auto_install:
 		debian/network-monitor/usr/libexec/network-monitor/network-monitor-helper
 	install -Dm644 data/org.networkmonitor.helper.policy \
 		debian/network-monitor/usr/share/polkit-1/actions/org.networkmonitor.helper.policy
-	install -Dm644 data/network-monitor.desktop \
-		debian/network-monitor/usr/share/applications/network-monitor.desktop
-	install -Dm644 data/network-monitor.metainfo.xml \
-		debian/network-monitor/usr/share/metainfo/network-monitor.metainfo.xml
+	install -Dm644 data/com.networkmonitor.app.desktop \
+		debian/network-monitor/usr/share/applications/com.networkmonitor.app.desktop
+	install -Dm644 data/network-monitor-accounting.service \
+		debian/network-monitor/usr/lib/systemd/system/network-monitor-accounting.service
+	install -Dm644 data/com.networkmonitor.app.metainfo.xml \
+		debian/network-monitor/usr/share/metainfo/com.networkmonitor.app.metainfo.xml
 	install -Dm644 data/network-monitor.svg \
 		debian/network-monitor/usr/share/icons/hicolor/scalable/apps/network-monitor.svg
 	for size in 64 128 256 512; do \

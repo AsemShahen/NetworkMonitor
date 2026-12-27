@@ -2,17 +2,19 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMenu,
     QPushButton,
+    QScrollArea,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -64,6 +66,19 @@ def _severity_color(severity: str) -> str:
     return theme.SUCCESS
 
 
+class _CompactTableWidget(QTableWidget):
+    """Table whose size hint follows its explicit minimum height.
+
+    QScrollArea uses heightForWidth when labels wrap, which otherwise makes
+    the whole page as tall as QTableView's default 192px hint per table and
+    needlessly pushes the reputation table below the fold.
+    """
+
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        return QSize(hint.width(), self.minimumHeight() or hint.height())
+
+
 class SecurityTab(QWidget):
     check_ip_requested = Signal(list)
     check_hash_requested = Signal(str, str)
@@ -86,9 +101,23 @@ class SecurityTab(QWidget):
         self._severity = "all"
         self._last_hash_result: dict | None = None
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
-        root.setSpacing(10)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        scroll = QScrollArea()
+        scroll.setObjectName("securityScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        outer.addWidget(scroll)
+
+        page = QWidget()
+        page.setObjectName("securityPage")
+        root = QVBoxLayout(page)
+        root.setContentsMargins(16, 12, 16, 16)
+        root.setSpacing(9)
+        scroll.setWidget(page)
 
         header = QHBoxLayout()
         titles = QVBoxLayout()
@@ -152,7 +181,7 @@ class SecurityTab(QWidget):
         alert_lay = QVBoxLayout(alert_box)
         alert_lay.setContentsMargins(0, 0, 0, 0)
         alert_lay.setSpacing(6)
-        self.table = QTableWidget(0, len(ALERT_COLUMNS))
+        self.table = _CompactTableWidget(0, len(ALERT_COLUMNS))
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -160,6 +189,7 @@ class SecurityTab(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.setWordWrap(False)
+        self.table.setMinimumHeight(138)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._open_context_menu)
         self.table.itemSelectionChanged.connect(self._render_details)
@@ -185,13 +215,14 @@ class SecurityTab(QWidget):
         self.reputation_title = QLabel()
         self.reputation_title.setObjectName("appTitle")
         reputation_lay.addWidget(self.reputation_title)
-        self.reputation_table = QTableWidget(0, len(REPUTATION_COLUMNS))
+        self.reputation_table = _CompactTableWidget(0, len(REPUTATION_COLUMNS))
         self.reputation_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.reputation_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.reputation_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.reputation_table.verticalHeader().setVisible(False)
         self.reputation_table.setAlternatingRowColors(True)
         self.reputation_table.setShowGrid(False)
+        self.reputation_table.setMinimumHeight(128)
         self.reputation_table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.reputation_table.customContextMenuRequested.connect(
             self._open_reputation_menu
@@ -207,7 +238,7 @@ class SecurityTab(QWidget):
         splitter.addWidget(reputation_box)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
-        splitter.setSizes([360, 230])
+        splitter.setSizes([300, 220])
         root.addWidget(splitter, 1)
 
         self.hint = QLabel()
@@ -270,6 +301,7 @@ class SecurityTab(QWidget):
         self.card_ips.set_value(str(len(self._external_ips)))
         self.btn_scan.setEnabled(bool(self._external_ips) and not self._scanning)
         self._render_alerts()
+        self._render_reputation()
         self._update_hint()
 
     def set_reputation_results(self, results: list[dict]) -> None:
@@ -343,12 +375,35 @@ class SecurityTab(QWidget):
             result.append(finding)
         return result
 
+    @staticmethod
+    def _set_empty_row(table: QTableWidget, message: str, columns: int) -> None:
+        table.insertRow(0)
+        item = QTableWidgetItem(message)
+        item.setTextAlignment(Qt.AlignCenter)
+        item.setForeground(QColor(theme.MUTED))
+        item.setFlags(Qt.ItemIsEnabled)
+        font = QFont()
+        font.setItalic(True)
+        item.setFont(font)
+        table.setItem(0, 0, item)
+        table.setSpan(0, 0, 1, columns)
+        table.setRowHeight(0, 46)
+
     def _render_alerts(self) -> None:
         findings = self._filtered_findings()
         self.table.setRowCount(0)
+        self.table.clearSpans()
+        if not findings:
+            message = (
+                tr("security.empty.filtered")
+                if self._findings
+                else tr("security.empty.alerts")
+            )
+            self._set_empty_row(self.table, message, len(ALERT_COLUMNS))
         for finding in findings:
             row = self.table.rowCount()
             self.table.insertRow(row)
+            self.table.setRowHeight(row, 30)
             severity = str(finding.get("severity") or "low")
             endpoint = ""
             if finding.get("remote_ip"):
@@ -393,9 +448,21 @@ class SecurityTab(QWidget):
 
     def _render_reputation(self) -> None:
         self.reputation_table.setRowCount(0)
+        self.reputation_table.clearSpans()
+        if not self._reputation:
+            if self._external_ips:
+                message = tr(
+                    "security.empty.reputation", ips=len(self._external_ips)
+                )
+            else:
+                message = tr("security.empty.reputation_no_ips")
+            self._set_empty_row(
+                self.reputation_table, message, len(REPUTATION_COLUMNS)
+            )
         for result in self._reputation:
             row = self.reputation_table.rowCount()
             self.reputation_table.insertRow(row)
+            self.reputation_table.setRowHeight(row, 30)
             status = self._reputation_status(result)
             values = (
                 _ltr(str(result.get("ip") or "—")),

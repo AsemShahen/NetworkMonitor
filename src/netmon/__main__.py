@@ -9,6 +9,11 @@ def main(argv: list[str] | None = None) -> None:
         from .collector import main as collector_main
 
         raise SystemExit(collector_main(args))
+    if "--accounting-service" in args:
+        from .accounting.server import main as accounting_main
+
+        accounting_args = [arg for arg in args if arg != "--accounting-service"]
+        raise SystemExit(accounting_main(accounting_args))
     from .app import run
 
     run()

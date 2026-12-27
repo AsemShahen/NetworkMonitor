@@ -33,7 +33,7 @@ from .. import collector_service
 from ..collector_status import read_collector_status
 from ..config import REFRESH_CHOICES, install_autostart
 from ..i18n import get_language, is_rtl, refresh_label, set_language, tr
-from ..util import short_path
+from ..util import fmt_bytes, fmt_rate, short_path
 from . import theme
 from .blocked_tab import BlockedTab
 from .chart_view import ChartView
@@ -296,6 +296,9 @@ class MainWindow(QMainWindow):
         self.settings_tab.background_collector_changed.connect(
             self._on_background_collector_changed
         )
+        self.settings_tab.udp_accounting_changed.connect(
+            self._on_udp_accounting_changed
+        )
         self.settings_tab.group_cgroups_changed.connect(self._on_group_cgroups_changed)
         self.settings_tab.autostart_changed.connect(self._on_autostart_changed)
         self.settings_tab.minimize_to_tray_changed.connect(self._on_minimize_to_tray_changed)
@@ -450,10 +453,21 @@ class MainWindow(QMainWindow):
         self._last_summary = summary
         self.model.replace(rows)
 
-        from ..util import fmt_bytes, fmt_rate
-
-        self.card_down.set_value(fmt_rate(summary["down_bps"]), tr("card.down.hint"))
-        self.card_up.set_value(fmt_rate(summary["up_bps"]), tr("card.up.hint"))
+        udp_state = summary.get("udp") or {}
+        udp_active = bool(
+            udp_state.get("enabled")
+            and udp_state.get("available")
+            and str(udp_state.get("coverage") or "none") in ("full", "partial")
+        )
+        down_bps = float(summary["down_bps"]) + (
+            float(summary.get("udp_down_bps", 0.0)) if udp_active else 0.0
+        )
+        up_bps = float(summary["up_bps"]) + (
+            float(summary.get("udp_up_bps", 0.0)) if udp_active else 0.0
+        )
+        speed_hint = tr("card.speed.hint.udp") if udp_active else tr("card.down.hint")
+        self.card_down.set_value(fmt_rate(down_bps), speed_hint)
+        self.card_up.set_value(fmt_rate(up_bps), speed_hint)
         self.card_total_down.set_value(fmt_bytes(summary["down_total"]), tr("card.total.hint"))
         self.card_total_up.set_value(fmt_bytes(summary["up_total"]), tr("card.total.hint"))
         self.card_count.set_value(
@@ -467,14 +481,29 @@ class MainWindow(QMainWindow):
         )
         month_down = int(summary.get("month_down", 0))
         month_up = int(summary.get("month_up", 0))
-        self.card_month.set_value(
-            fmt_bytes(month_down + month_up),
-            tr(
-                "card.month.hint",
-                down=fmt_bytes(month_down),
-                up=fmt_bytes(month_up),
-            ),
-        )
+        month_udp_down = int(summary.get("month_udp_down", 0))
+        month_udp_up = int(summary.get("month_udp_up", 0))
+        month_scope = str(summary.get("month_scope") or "tcp_only")
+        if month_scope != "tcp_only" or month_udp_down or month_udp_up:
+            self.card_month.set_value(
+                fmt_bytes(month_down + month_up + month_udp_down + month_udp_up),
+                tr(
+                    "card.month.hint.udp",
+                    down=fmt_bytes(month_down),
+                    up=fmt_bytes(month_up),
+                    udp=fmt_bytes(month_udp_down + month_udp_up),
+                    scope=tr("usage.scope." + month_scope),
+                ),
+            )
+        else:
+            self.card_month.set_value(
+                fmt_bytes(month_down + month_up),
+                tr(
+                    "card.month.hint",
+                    down=fmt_bytes(month_down),
+                    up=fmt_bytes(month_up),
+                ),
+            )
         if self.tabs.currentWidget() is self.usage_tab:
             self.usage_tab.refresh()
 
@@ -495,6 +524,41 @@ class MainWindow(QMainWindow):
         self.settings_tab.set_engine_text(summary.get("source", "—"), ok, summary.get("error"))
         self.settings_tab.set_diagnostics(summary.get("diagnostics") or {})
 
+        udp_unmeasured = int(summary.get("udp_unmeasured", 0) or 0)
+        udp_state = summary.get("udp") or {}
+        self.settings_tab.set_udp_status(udp_state)
+        udp_active = bool(
+            udp_state.get("enabled")
+            and udp_state.get("available")
+            and str(udp_state.get("coverage") or "none") in ("full", "partial")
+        )
+        speed_hint = tr("card.speed.hint.udp") if udp_active else tr("card.down.hint")
+        self.card_down.set_hint(speed_hint)
+        self.card_up.set_hint(speed_hint)
+        self.card_total_down.set_hint(tr("card.total.hint"))
+        self.card_total_up.set_hint(tr("card.total.hint"))
+        month_udp_down = int(summary.get("month_udp_down", 0))
+        month_udp_up = int(summary.get("month_udp_up", 0))
+        month_scope = str(summary.get("month_scope") or "tcp_only")
+        if month_scope != "tcp_only" or month_udp_down or month_udp_up:
+            self.card_month.set_hint(
+                tr(
+                    "card.month.hint.udp",
+                    down=fmt_bytes(summary.get("month_down", 0)),
+                    up=fmt_bytes(summary.get("month_up", 0)),
+                    udp=fmt_bytes(month_udp_down + month_udp_up),
+                    scope=tr("usage.scope." + month_scope),
+                )
+            )
+        else:
+            self.card_month.set_hint(
+                tr(
+                    "card.month.hint",
+                    down=fmt_bytes(summary.get("month_down", 0)),
+                    up=fmt_bytes(summary.get("month_up", 0)),
+                )
+            )
+
         err = summary.get("error")
         msg = tr(
             "status.summary",
@@ -503,6 +567,20 @@ class MainWindow(QMainWindow):
             processes=summary.get("processes", summary.get("count", 0)),
             seconds=int(self.controller.config.get("refresh_ms", 30000)) // 1000,
         )
+        udp_enabled = bool(udp_state.get("enabled"))
+        if udp_enabled and udp_state.get("available"):
+            coverage = str(udp_state.get("coverage") or "none")
+            msg += " • " + tr(
+                "status.udp_accounting",
+                coverage=tr("udp.coverage." + coverage),
+            )
+        elif udp_enabled:
+            msg += " • " + tr(
+                "status.udp_unavailable",
+                error=str(udp_state.get("error") or "—"),
+            )
+        elif udp_unmeasured:
+            msg += " • " + tr("status.udp_excluded", count=udp_unmeasured)
         if err:
             msg += f" • {err}"
         self.status.showMessage(msg)
@@ -1266,6 +1344,14 @@ class MainWindow(QMainWindow):
     def _on_keep_usage_changed(self, value: bool) -> None:
         self.controller.config.set("keep_usage", bool(value))
         self.usage_tab.refresh()
+
+    def _on_udp_accounting_changed(self, value: bool) -> None:
+        self.controller.set_udp_accounting(bool(value))
+        self.settings_tab.set_udp_status(self.controller.udp.state())
+        self.status.showMessage(
+            tr("udp.status.waiting") if value else tr("udp.status.off")
+        )
+        self.refresh()
 
     def _on_group_cgroups_changed(self, value: bool) -> None:
         self.controller.config.set("group_cgroups", bool(value))

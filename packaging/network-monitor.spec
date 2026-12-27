@@ -27,8 +27,9 @@ application using native Netlink counters, active connections, executable
 paths, session totals, and monthly/daily usage. It can block selected
 applications with cgroup v2 and nftables through a polkit-authenticated helper.
 The Security & Threats tab adds local heuristics, optional IP and file
-reputation checks, and confirmed IP blocking. The interface is available in
-English and Arabic.
+reputation checks, and confirmed IP blocking. Optional UDP/QUIC accounting is
+installed as a separate systemd service that is disabled by default. The
+interface is available in English and Arabic.
 
 %install
 rm -rf %{buildroot}
@@ -42,6 +43,9 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 
 %postun
@@ -57,8 +61,10 @@ fi
 /opt/network-monitor
 /usr/bin/network-monitor
 /usr/libexec/network-monitor/network-monitor-helper
-/usr/share/applications/network-monitor.desktop
-/usr/share/metainfo/network-monitor.metainfo.xml
+/usr/share/applications/com.networkmonitor.app.desktop
+/usr/lib/systemd/system/network-monitor-accounting.service
+/usr/share/metainfo/com.networkmonitor.app.metainfo.xml
+/usr/share/man/man1/network-monitor.1*
 /usr/share/polkit-1/actions/org.networkmonitor.helper.policy
 /usr/share/icons/hicolor/64x64/apps/network-monitor.png
 /usr/share/icons/hicolor/128x128/apps/network-monitor.png
@@ -67,6 +73,10 @@ fi
 /usr/share/icons/hicolor/scalable/apps/network-monitor.svg
 
 %changelog
+* Sun Dec 27 2026 AL-Asem Software By Asem Shahen And DeepSeek V4.1 Flash Free <asemshahen5@gmail.com> - 1.1.1-1
+- Add optional UDP/QUIC accounting service using cgroup v2 and nftables (no eBPF)
+- Keep TCP-only labels by default and separate UDP/IP counters with honest coverage
+- Install the accounting systemd unit disabled by default
 * Mon Nov 09 2026 AL-Asem Software By Asem Shahen And DeepSeek V4.1 Flash Free <asemshahen5@gmail.com> - 1.1.0-1
 - Add the Security & Threats tab with local heuristics and reputation lookups
 - Add confirmed remote IP blocking through the privileged helper

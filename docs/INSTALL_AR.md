@@ -98,7 +98,8 @@ network-monitor
 - `pyroute2` لعدّادات Netlink. مرفق داخل حزم الإصدار؛ وعند التثبيت من المصدر ثبّته بالأمر `python3 -m pip install pyroute2`.
 - `iproute2` (`ss`) رجوع اختياري ويُوصى به.
 - `nftables` و`polkit` للحظر.
-- عند غياب Netlink و`ss` يكتشف البرنامج الاتصالات من `/proc/net` فقط دون عدّادات بايت. مقابس UDP/QUIC تظهر دائماً «السرعة غير متاحة» لعدم توفر عدّادات موثوقة لها في النواة.
+- عند غياب Netlink و`ss` يكتشف البرنامج الاتصالات من `/proc/net` فقط دون عدّادات بايت. التطبيقات ذات UDP/QUIC فقط تظهر «السرعة غير متاحة» لعدم توفر عدّادات UDP موثوقة عبر sock_diag. السرعات الإجمالية وإجماليات الجلسة والشهر والمخططات وتصدير CSV هي TCP فقط؛ الصفوف المختلطة TCP+UDP تعرض سرعة TCP مع علامة `*`، ويتضمن CSV العمود `measured_scope=tcp_only`.
+- محاسبة UDP/QUIC الاختيارية (معطّلة افتراضيًا) تحتاج `nftables` وcgroup v2 ووحدة الخدمة النظامية المنفصلة `network-monitor-accounting.service`؛ راجع القسم أدناه.
 
 حزم النظام التالية (للقياس الاحتياطي والحظر):
 
@@ -147,6 +148,7 @@ chmod +x install.sh
 - إضافة ملف `.desktop` إلى قائمة التطبيقات.
 - تثبيت الأيقونات بعدة أحجام.
 - إضافة ملف polkit لطلب الصلاحيات عند الحظر.
+- تثبيت وحدة الخدمة النظامية الاختيارية `/usr/lib/systemd/system/network-monitor-accounting.service` لمحاسبة UDP/QUIC (لا تُفعَّل ولا تُشغَّل تلقائيًا).
 
 ## 4. التثبيت اليدوي (بديل)
 ```bash
@@ -157,10 +159,16 @@ sudo chmod +x /opt/network-monitor/network-monitor /opt/network-monitor/bin/netw
 printf '#!/bin/sh\nexec /opt/network-monitor/network-monitor "$@"\n' | sudo tee /usr/local/bin/network-monitor >/dev/null
 sudo chmod +x /usr/local/bin/network-monitor
 sudo install -Dm755 /opt/network-monitor/bin/network-monitor-helper /usr/libexec/network-monitor/network-monitor-helper
-sudo cp /opt/network-monitor/data/network-monitor.desktop /usr/share/applications/
+sudo install -Dm644 /opt/network-monitor/data/com.networkmonitor.app.desktop /usr/share/applications/com.networkmonitor.app.desktop
+sudo install -Dm644 /opt/network-monitor/data/com.networkmonitor.app.metainfo.xml /usr/share/metainfo/com.networkmonitor.app.metainfo.xml
 sudo cp /opt/network-monitor/data/network-monitor-256.png /usr/share/icons/hicolor/256x256/apps/network-monitor.png
 sudo cp /opt/network-monitor/data/org.networkmonitor.helper.policy /usr/share/polkit-1/actions/
+sudo install -Dm644 /opt/network-monitor/data/network-monitor-accounting.service /usr/lib/systemd/system/network-monitor-accounting.service
+sudo sed -i 's|/usr/bin/network-monitor|/usr/local/bin/network-monitor|' /usr/lib/systemd/system/network-monitor-accounting.service
+sudo systemctl daemon-reload
 ```
+
+> وحدة خدمة محاسبة UDP/QUIC اختيارية ومعطّلة افتراضيًا؛ لا تحتاج إلى تثبيتها إن كنت تريد وضع TCP فقط.
 
 ## 5. التحقق
 ```bash
@@ -178,6 +186,39 @@ Netlink: متوفر
 تُخزَّن إحصاءات الاستهلاك الشهرية واليومية في
 `~/.local/share/network-monitor/usage.db`، وتُحسب فقط أثناء تشغيل
 Network Monitor.
+
+### محاسبة UDP/QUIC الاختيارية
+
+محاسبة UDP/QUIC **معطّلة افتراضيًا** ولا تستخدم eBPF. عند تعطيلها يعمل التطبيق بوضعه الحالي تمامًا (TCP فقط). تثبّت الحزم و`install.sh` وحدة `network-monitor-accounting.service` لكنها لا تفعّلها ولا تشغّلها. لتفعيلها مرة واحدة بصلاحيات إدارية:
+
+```bash
+sudo systemctl enable --now network-monitor-accounting.service
+sudo systemctl status network-monitor-accounting.service
+```
+
+ثم فعّل **الإعدادات ← محاسبة UDP/QUIC (اختيارية)** داخل التطبيق. لا يخزّن التطبيق كلمة مرور المدير. تقوم الخدمة بما يلي:
+
+- الاستماع على `/run/network-monitor/accounting.sock` والتحقق من UID كل عميل عبر `SO_PEERCRED`.
+- إنشاء شجرة cgroup v2 خاصة بها في `/sys/fs/cgroup/network-monitor-accounting/<uid>/<leaf>` وجدول nftables خاص بها `inet network_monitor_acct` (منفصلان عن شجرة وجدول مساعد الحظر).
+- عدم الكتابة أبدًا في مجلد منزلك أو في `usage.db`؛ الواجهة أو جامع الخلفية هما من يخزّن العدّادات.
+- حساب UDP (بما فيها QUIC) لكل تطبيق على IPv4 وIPv6 عند **طبقة IP**؛ تُحتسب رؤوس IP وUDP بعكس عدّادات حمولة TCP.
+
+تُعرض الحدود بصدق في الواجهة وتصدير CSV:
+
+- لا تُحتسب حركة loopback (`lo`) ولا الحركة المُمرَّرة (forwarded) ولا حركة الأنفاق الداخلية ولا مقابس raw ولا حركة النواة بلا مقبس تطبيق.
+- تُحتسب فقط المقابس التابعة لـcgroup المحاسبة الخاص بالتطبيق. المقابس التي فُتحت قبل نقل العملية إلى cgroup لا تُحتسب، لذا تكون تغطية التطبيقات المنقولة **جزئية**؛ ولا تكون التغطية **كاملة** إلا إذا كانت عمليات التطبيق أصلًا داخل leaf.
+- في مسار الإدخال يجب أن يربط nftables الحزمة بمقبس؛ الحزم التي لا يمكن ربطها (مثل بعض الحزم المجزّأة أو غير المتتبعة) لا تُحتسب وتُوسم التغطية جزئية.
+- عند توقف التطبيق (أو جامع الخلفية) عن الاستطلاع تعيد الخدمة ضبط نقاط الأساس بعد الفجوة؛ لا تُنسب الفترة الصامتة إلى أي تطبيق وتُوسم كفجوة، وتبقى الفترات اللاحقة جزئية.
+- إذا لم تكن الخدمة عاملة أو لم تكن الصلاحيات متاحة (مثل SELinux على Fedora/RHEL قبل إضافة سياسة مناسبة) أو غاب `nftables`، يعرض التطبيق محاسبة UDP كغير متاحة ويبقي قيم TCP فقط مع وسومها الصادقة.
+
+لإيقاف الميزة:
+
+```bash
+# أزل أيضًا علامة الإعدادات ← محاسبة UDP/QUIC
+sudo systemctl disable --now network-monitor-accounting.service
+```
+
+إذا أُوقفت الخدمة والميزة مفعّلة، يعرضها التطبيق كغير متاحة ولا يعرض أبدًا صفرًا مضللًا.
 
 ## 6. إلغاء التثبيت
 ```bash

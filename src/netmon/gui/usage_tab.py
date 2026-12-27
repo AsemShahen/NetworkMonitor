@@ -34,6 +34,17 @@ COLUMNS = [
     ("last_seen", "usage.col.last_seen", 160),
 ]
 
+COLUMNS_UDP = [
+    ("name", "usage.col.app", 240),
+    ("down", "usage.col.down", 110),
+    ("up", "usage.col.up", 110),
+    ("udp_down", "usage.col.udp_down", 130),
+    ("udp_up", "usage.col.udp_up", 130),
+    ("total", "usage.col.total", 130),
+    ("share", "usage.col.share", 90),
+    ("last_seen", "usage.col.last_seen", 160),
+]
+
 SORT_ROLE = Qt.UserRole + 1
 
 
@@ -46,34 +57,47 @@ class UsageModel(QAbstractTableModel):
         super().__init__()
         self.rows: list[dict] = []
         self.grand_total = 0
+        self.show_udp = False
+        self.scope = "tcp_only"
+
+    def columns(self) -> list[tuple[str, str, int]]:
+        return COLUMNS_UDP if self.show_udp else COLUMNS
+
+    def column_index(self, key: str) -> int:
+        for index, (name, _, _) in enumerate(self.columns()):
+            if name == key:
+                return index
+        return 0
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.rows)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
-        return 0 if parent.isValid() else len(COLUMNS)
+        return 0 if parent.isValid() else len(self.columns())
 
     def headerData(self, section: int, orientation: Qt.Orientation, role: int = Qt.DisplayRole):
-        if role == Qt.DisplayRole and orientation == Qt.Horizontal and 0 <= section < len(COLUMNS):
-            return tr(COLUMNS[section][1])
+        columns = self.columns()
+        if role == Qt.DisplayRole and orientation == Qt.Horizontal and 0 <= section < len(columns):
+            return tr(columns[section][1])
         return None
 
     def data(self, index: QModelIndex, role: int = Qt.DisplayRole):
         if not index.isValid():
             return None
         row = self.rows[index.row()]
-        key = COLUMNS[index.column()][0]
+        columns = self.columns()
+        key = columns[index.column()][0]
         total = int(row.get("total", 0))
 
         if role == SORT_ROLE:
-            if key in ("down", "up", "total", "share", "last_seen"):
+            if key in ("down", "up", "udp_down", "udp_up", "total", "share", "last_seen"):
                 return row.get(key, 0)
             return str(row.get(key, ""))
 
         if role == Qt.DisplayRole:
             if key == "name":
                 return str(row.get("name") or row.get("app_key") or "—")
-            if key in ("down", "up", "total"):
+            if key in ("down", "up", "udp_down", "udp_up", "total"):
                 return "\u202a" + fmt_bytes(row.get(key, 0)) + "\u202c"
             if key == "share":
                 share = (100.0 * total / self.grand_total) if self.grand_total else 0.0
@@ -86,9 +110,9 @@ class UsageModel(QAbstractTableModel):
             return str(row.get(key, ""))
 
         if role == Qt.ForegroundRole:
-            if key == "down":
+            if key in ("down", "udp_down"):
                 return QColor(theme.DOWN)
-            if key == "up":
+            if key in ("up", "udp_up"):
                 return QColor(theme.UP)
             if key == "total":
                 return QColor(theme.TEXT)
@@ -96,11 +120,18 @@ class UsageModel(QAbstractTableModel):
                 return QColor(theme.MUTED)
 
         if role == Qt.TextAlignmentRole:
-            if key in ("down", "up", "total", "share", "last_seen"):
+            if key in ("down", "up", "udp_down", "udp_up", "total", "share", "last_seen"):
                 return int(Qt.AlignRight | Qt.AlignVCenter)
             return int(_leading())
 
         if role == Qt.ToolTipRole:
+            if self.show_udp:
+                return tr(
+                    "usage.tooltip.udp",
+                    app=row.get("app_key", ""),
+                    exe=row.get("exe", ""),
+                    scope=tr("usage.scope." + self.scope),
+                )
             return tr(
                 "usage.tooltip",
                 app=row.get("app_key", ""),
@@ -108,18 +139,21 @@ class UsageModel(QAbstractTableModel):
             )
         return None
 
-    def replace(self, rows: list[dict]) -> None:
+    def replace(self, rows: list[dict], show_udp: bool = False, scope: str = "tcp_only") -> None:
         self.beginResetModel()
+        self.show_udp = bool(show_udp)
+        self.scope = str(scope or "tcp_only")
         self.rows = list(rows)
         self.grand_total = sum(int(r.get("total", 0)) for r in self.rows)
         self.endResetModel()
 
     def retranslate(self) -> None:
-        self.headerDataChanged.emit(Qt.Horizontal, 0, len(COLUMNS) - 1)
+        count = len(self.columns())
+        self.headerDataChanged.emit(Qt.Horizontal, 0, max(0, count - 1))
         if self.rows:
             self.dataChanged.emit(
                 self.index(0, 0),
-                self.index(len(self.rows) - 1, len(COLUMNS) - 1),
+                self.index(len(self.rows) - 1, max(0, count - 1)),
             )
 
 
@@ -160,8 +194,9 @@ class UsageTable(QTableView):
         self.horizontalHeader().setHighlightSections(False)
         self.horizontalHeader().setStretchLastSection(False)
 
-    def apply_column_widths(self) -> None:
-        for i, (_, _, width) in enumerate(COLUMNS):
+    def apply_column_widths(self, columns=None) -> None:
+        cols = columns or COLUMNS
+        for i, (_, _, width) in enumerate(cols):
             self.setColumnWidth(i, width)
         self.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
 
@@ -283,6 +318,9 @@ class UsageTab(QWidget):
         self._rows: list[dict] = []
         self._daily: list[dict] = []
         self._totals = (0, 0)
+        self._udp_totals = (0, 0)
+        self._scope = "tcp_only"
+        self._show_udp = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(14, 14, 14, 14)
@@ -338,7 +376,7 @@ class UsageTab(QWidget):
         table_layout.addLayout(tools)
         self.table = UsageTable()
         self.table.setModel(self.proxy)
-        self.table.apply_column_widths()
+        self.table.apply_column_widths(COLUMNS)
         self.table.sortByColumn(3, Qt.DescendingOrder)
         table_layout.addWidget(self.table, 1)
         self.views.addTab(table_page, "")
@@ -397,17 +435,69 @@ class UsageTab(QWidget):
         self._rows = self.controller.usage_month(month)
         self._daily = self.controller.usage_daily(month)
         self._totals = self.controller.usage_totals(month)
-        self.model.replace(self._rows)
+        if hasattr(self.controller, "usage_udp_totals"):
+            self._udp_totals = self.controller.usage_udp_totals(month)
+        else:
+            self._udp_totals = (0, 0)
+        if hasattr(self.controller, "usage_scope"):
+            self._scope = self.controller.usage_scope(month)
+        else:
+            self._scope = "tcp_only"
+        show_udp = self._scope != "tcp_only"
+        changed = show_udp != self._show_udp
+        self.model.replace(self._rows, show_udp=show_udp, scope=self._scope)
+        self._show_udp = show_udp
+        self.table.apply_column_widths(self.model.columns())
+        if changed:
+            self.table.sortByColumn(
+                self.model.column_index("total"), Qt.DescendingOrder
+            )
         self.chart.set_data(self._daily)
         down, up = self._totals
-        self.card_down.set_value(fmt_bytes(down), tr("usage.card.hint"))
-        self.card_up.set_value(fmt_bytes(up), tr("usage.card.hint"))
-        self.card_total.set_value(
-            fmt_bytes(down + up),
-            tr("usage.card.total_hint", down=fmt_bytes(down), up=fmt_bytes(up)),
-        )
+        udp_down, udp_up = self._udp_totals
+        scope_label = tr("usage.scope." + self._scope)
+        if self._scope == "tcp_only":
+            self.card_down.set_value(fmt_bytes(down), tr("usage.card.hint"))
+            self.card_up.set_value(fmt_bytes(up), tr("usage.card.hint"))
+            self.card_total.set_value(
+                fmt_bytes(down + up),
+                tr("usage.card.total_hint", down=fmt_bytes(down), up=fmt_bytes(up)),
+            )
+        else:
+            all_down = down + udp_down
+            all_up = up + udp_up
+            self.card_down.set_value(
+                fmt_bytes(all_down),
+                tr("usage.card.hint.scope", scope=scope_label),
+            )
+            self.card_up.set_value(
+                fmt_bytes(all_up),
+                tr("usage.card.hint.scope", scope=scope_label),
+            )
+            self.card_total.set_value(
+                fmt_bytes(all_down + all_up),
+                tr(
+                    "usage.card.total_hint.scope",
+                    down=fmt_bytes(all_down),
+                    up=fmt_bytes(all_up),
+                    scope=scope_label,
+                ),
+            )
         self.reset_btn.setEnabled(bool(self._rows))
-        self.hint.setText(tr("usage.note", count=len(self._rows)))
+        self.chart_note.setText(
+            tr("usage.chart.note.udp") if self._scope != "tcp_only" else tr("usage.chart.note")
+        )
+        if self._scope == "partial":
+            hint = tr("usage.note.udp_partial", count=len(self._rows))
+        elif self._scope == "tcp_plus_udp_l3":
+            hint = tr("usage.note.udp_full", count=len(self._rows))
+        else:
+            hint = tr("usage.note", count=len(self._rows))
+            diag = getattr(getattr(self.controller, "traffic", None), "last_diagnostics", {}) or {}
+            udp_unmeasured = int(diag.get("udp_unmeasured", 0) or 0)
+            if udp_unmeasured:
+                hint += " " + tr("usage.note.udp_active", count=udp_unmeasured)
+        self.hint.setText(hint)
 
     def _emit_export(self) -> None:
         self.export_requested.emit(self._month or self._current_month())
@@ -426,7 +516,9 @@ class UsageTab(QWidget):
         self.views.setTabText(0, tr("usage.tab.table"))
         self.views.setTabText(1, tr("usage.tab.chart"))
         self.filter.setPlaceholderText(tr("usage.search"))
-        self.chart_note.setText(tr("usage.chart.note"))
+        self.chart_note.setText(
+            tr("usage.chart.note.udp") if self._scope != "tcp_only" else tr("usage.chart.note")
+        )
         self.card_down.set_title(tr("usage.card.down"))
         self.card_up.set_title(tr("usage.card.up"))
         self.card_total.set_title(tr("usage.card.total"))

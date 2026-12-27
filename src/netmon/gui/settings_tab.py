@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from ..accounting.integration import config_enabled
 from ..config import BLOCKLIST_FILE, CONFIG_FILE, DATA_DIR, REFRESH_CHOICES
 from ..i18n import LANGUAGES, get_language, is_rtl, refresh_label, tr
 
@@ -35,6 +36,7 @@ class SettingsTab(QWidget):
     apply_on_start_changed = Signal(bool)
     keep_usage_changed = Signal(bool)
     background_collector_changed = Signal(bool)
+    udp_accounting_changed = Signal(bool)
     group_cgroups_changed = Signal(bool)
     autostart_changed = Signal(bool)
     minimize_to_tray_changed = Signal(bool)
@@ -64,6 +66,7 @@ class SettingsTab(QWidget):
         self._collector_state = "unknown"
         self._collector_updated = 0.0
         self._collector_error = ""
+        self._udp_state: dict = {"enabled": config_enabled(config.get("udp_accounting", "off"))}
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -181,6 +184,27 @@ class SettingsTab(QWidget):
 
         self._add_hint(clay, "settings.hint.collector")
         root.addWidget(self.group_collector)
+
+        # -------------------------- محاسبة UDP/QUIC الاختيارية --------------------------
+        self.group_udp = QGroupBox()
+        ulay = QVBoxLayout(self.group_udp)
+        ulay.setSpacing(10)
+
+        self.udp_accounting = QCheckBox()
+        self.udp_accounting.setChecked(
+            config_enabled(config.get("udp_accounting", "off"))
+        )
+        self.udp_accounting.toggled.connect(self.udp_accounting_changed.emit)
+        ulay.addWidget(self.udp_accounting)
+
+        self.udp_status_label = QLabel()
+        self.udp_status_label.setObjectName("cardHint")
+        self.udp_status_label.setWordWrap(True)
+        self.udp_status_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        ulay.addWidget(self.udp_status_label)
+
+        self._add_hint(ulay, "settings.hint.udp")
+        root.addWidget(self.group_udp)
 
         # ----------------------------- الأمان والتهديدات -----------------------------
         self.group_security = QGroupBox()
@@ -435,6 +459,7 @@ class SettingsTab(QWidget):
             self._update_status = tr("update.idle")
         self.group_monitor.setTitle(tr("settings.group.monitor"))
         self.group_collector.setTitle(tr("settings.group.collector"))
+        self.group_udp.setTitle(tr("settings.group.udp"))
         self.group_security.setTitle(tr("settings.group.security"))
         self.group_maintenance.setTitle(tr("settings.group.maintenance"))
         self.group_updates.setTitle(tr("settings.group.updates"))
@@ -448,6 +473,7 @@ class SettingsTab(QWidget):
         self.apply_on_start.setText(tr("settings.apply_on_start"))
         self.keep_usage.setText(tr("settings.keep_usage"))
         self.background_collector.setText(tr("settings.background_collector"))
+        self.udp_accounting.setText(tr("settings.udp_accounting"))
         self.group_cgroups.setText(tr("settings.group_cgroups"))
         self.autostart.setText(tr("settings.autostart"))
         self.minimize_to_tray.setText(tr("settings.minimize_to_tray"))
@@ -509,6 +535,7 @@ class SettingsTab(QWidget):
         self._render_engine()
         self._render_diagnostics()
         self._render_collector_status()
+        self._render_udp_status()
         self.env_label.setText(self._env_value)
         self._apply_direction()
 
@@ -528,6 +555,7 @@ class SettingsTab(QWidget):
         self.update_version_label.setAlignment(align)
         self.update_status_label.setAlignment(align)
         self.collector_status_label.setAlignment(align)
+        self.udp_status_label.setAlignment(align)
 
         self.diag_label.setAlignment(align)
         self.copy_diag_btn.setLayoutDirection(Qt.RightToLeft if rtl else Qt.LeftToRight)
@@ -535,6 +563,7 @@ class SettingsTab(QWidget):
         for group in (
             self.group_monitor,
             self.group_collector,
+            self.group_udp,
             self.group_security,
             self.group_maintenance,
             self.group_updates,
@@ -607,6 +636,22 @@ class SettingsTab(QWidget):
         lines.append(
             tr("diag.udp", count=int(diag.get("udp_unmeasured", 0) or 0))
         )
+        if "udp_accounting_enabled" in diag:
+            if not diag.get("udp_accounting_enabled"):
+                udp_state = tr("diag.udp_disabled")
+                udp_error = ""
+            else:
+                udp_state = tr(
+                    "diag.udp_enabled"
+                    if diag.get("udp_accounting_available")
+                    else "diag.udp_unavailable"
+                )
+                udp_error = str(diag.get("udp_accounting_error") or "")
+                if udp_error:
+                    udp_error = f" — {udp_error}"
+            lines.append(
+                tr("diag.udp_accounting", state=udp_state, error=udp_error)
+            )
         if diag.get("error"):
             lines.append(tr("diag.error", error=str(diag.get("error"))))
         self._diag_text = "\n".join(line for line in lines if line)
@@ -673,6 +718,34 @@ class SettingsTab(QWidget):
             text = tr("collector.status.unknown")
         self.collector_status_label.setText(text)
         self.collector_status_label.setToolTip(self._collector_error)
+
+    def set_udp_status(self, state: dict) -> None:
+        self._udp_state = dict(state or {"enabled": False})
+        self._render_udp_status()
+
+    def _render_udp_status(self) -> None:
+        state = self._udp_state or {}
+        enabled = bool(state.get("enabled", self.udp_accounting.isChecked()))
+        if not enabled:
+            text = tr("udp.status.off")
+        elif not state.get("available"):
+            error = str(state.get("error") or "")
+            if not error or error == "not contacted yet":
+                text = tr("udp.status.waiting")
+            else:
+                text = tr("udp.status.unavailable", error=error)
+        else:
+            coverage = str(state.get("coverage") or "none")
+            if coverage == "full":
+                text = tr("udp.status.active_full")
+            elif coverage == "partial":
+                text = tr("udp.status.active_partial")
+            else:
+                text = tr("udp.status.active_none")
+            if state.get("gap"):
+                text += " • " + tr("udp.status.gap")
+        self.udp_status_label.setText(text)
+        self.udp_status_label.setToolTip(str(state.get("error") or ""))
 
     def set_diagnostics(self, diag: dict) -> None:
         self._diagnostics = dict(diag or {})

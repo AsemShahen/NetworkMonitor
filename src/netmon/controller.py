@@ -4,6 +4,13 @@ import os
 import time
 from datetime import datetime
 
+from .accounting.client import UdpAccountant
+from .accounting.integration import (
+    apply_poll_result,
+    apps_from_rows,
+    config_enabled,
+    udp_rate_totals,
+)
 from .collectors.net_conn import app_key_for, pid_cgroup
 from .collectors.proc_scanner import ProcScanner
 from .collectors.traffic import TrafficEngine
@@ -35,7 +42,28 @@ class Controller:
         self.session_down = 0
         self.session_up = 0
         self.last_error: str | None = None
+        self.udp = UdpAccountant(
+            enabled=config_enabled(self.config.get("udp_accounting", "off"))
+        )
+        self._sync_udp_cadence()
         self._prune_usage()
+
+    def _sync_udp_cadence(self) -> None:
+        try:
+            refresh = int(self.config.get("refresh_ms", 30000)) / 1000.0
+        except (TypeError, ValueError):
+            refresh = 30.0
+        self.udp.set_gap_seconds(max(30.0, refresh * 2.0 + 5.0))
+
+    def _poll_udp(self, rows: list[dict], now_wall: float):
+        if not self.udp.enabled:
+            return None
+        try:
+            uid = os.getuid()
+        except AttributeError:
+            uid = None
+        apps = apps_from_rows(rows, uid=uid)
+        return self.udp.poll(apps, now=now_wall)
 
     def _prune_usage(self) -> None:
         if not self.usage.is_writer:
@@ -88,11 +116,26 @@ class Controller:
             self._decorate(row, app_key, app_display, cgroup, pid, group_cgroups)
             rows.append(row)
 
-        # Record usage/totals once per process row, before display grouping.
+        # Optional UDP/QUIC accounting.  When disabled this never touches a
+        # socket and the rest of snapshot() behaves exactly as before.
         keep_usage = bool(self.config.get("keep_usage", True))
+        udp_result = self._poll_udp(rows, now_wall)
+        if udp_result is not None:
+            apply_poll_result(rows, udp_result)
+            if keep_usage and udp_result.available and udp_result.period_scope:
+                self.usage.record_period(
+                    udp_result.period_scope,
+                    udp_result.period_start,
+                    udp_result.period_end,
+                    "gap" if udp_result.gap else ("degraded" if udp_result.degraded else ""),
+                )
+
+        # Record usage/totals once per process row, before display grouping.
         for row in rows:
             down = int(row.pop("_down_bytes", 0))
             up = int(row.pop("_up_bytes", 0))
+            udp_down = int(row.pop("_udp_down_bytes", 0) or 0)
+            udp_up = int(row.pop("_udp_up_bytes", 0) or 0)
             exe = row.get("exe") or ""
             if down or up:
                 if keep_usage and row.get("app_key"):
@@ -109,6 +152,25 @@ class Controller:
                     self.totals.add(exe, down, up)
                 self.session_down += down
                 self.session_up += up
+            if (
+                (udp_down or udp_up)
+                and keep_usage
+                and row.get("app_key")
+                and udp_result is not None
+                and udp_result.available
+            ):
+                self.usage.add_interval(
+                    row["app_key"],
+                    row.get("name") or "",
+                    exe,
+                    0,
+                    0,
+                    udp_result.period_start,
+                    udp_result.period_end,
+                    udp_down=udp_down,
+                    udp_up=udp_up,
+                    udp_scope=udp_result.period_scope,
+                )
             if exe:
                 d, u = self.totals.get(exe)
                 row["down_total"] = d
@@ -182,8 +244,31 @@ class Controller:
 
         total_down_bps = sum(r["down_bps"] for r in rows)
         total_up_bps = sum(r["up_bps"] for r in rows)
+        udp_down_bps, udp_up_bps = udp_rate_totals(udp_result)
         month_key = datetime.now().strftime("%Y-%m")
         month_down, month_up = self.usage.month_totals(month_key)
+        month_udp_down, month_udp_up = self.usage.month_udp_totals(month_key)
+        month_scope = self.usage.month_scope(month_key)
+        udp_unmeasured = int((sample.diagnostics or {}).get("udp_unmeasured", 0) or 0)
+        udp_state = dict(self.udp.state())
+        udp_state.update(
+            {
+                "down_bps": udp_down_bps,
+                "up_bps": udp_up_bps,
+                "period_scope": udp_result.period_scope if udp_result else None,
+                "gap": bool(udp_result.gap) if udp_result else False,
+                "degraded": bool(udp_result.degraded) if udp_result else False,
+            }
+        )
+        diagnostics = dict(sample.diagnostics or {})
+        diagnostics.update(
+            {
+                "udp_accounting_enabled": bool(udp_state.get("enabled")),
+                "udp_accounting_available": bool(udp_state.get("available")),
+                "udp_accounting_coverage": str(udp_state.get("coverage") or "none"),
+                "udp_accounting_error": str(udp_state.get("error") or ""),
+            }
+        )
         summary = {
             "down_bps": total_down_bps,
             "up_bps": total_up_bps,
@@ -196,10 +281,17 @@ class Controller:
             "engine_ok": self.traffic.available,
             "error": sample.error,
             "blocked_count": len(self.blocklist.entries),
-            "diagnostics": sample.diagnostics,
+            "diagnostics": diagnostics,
+            "udp_unmeasured": udp_unmeasured,
+            "udp_down_bps": udp_down_bps,
+            "udp_up_bps": udp_up_bps,
+            "udp": udp_state,
             "month_key": month_key,
             "month_down": month_down,
             "month_up": month_up,
+            "month_udp_down": month_udp_down,
+            "month_udp_up": month_udp_up,
+            "month_scope": month_scope,
             "grouped": group_cgroups,
             "security": security_report,
         }
@@ -257,6 +349,9 @@ class Controller:
             "rss": (p.rss if p else 0),
             "down_bps": float(getattr(sample, "down_bps", {}).get(pid, 0.0)),
             "up_bps": float(getattr(sample, "up_bps", {}).get(pid, 0.0)),
+            "udp_down_bps": 0.0,
+            "udp_up_bps": 0.0,
+            "udp_coverage": "none",
             "down_total": 0,
             "up_total": 0,
             "conns": (nc.sockets if nc else 0),
@@ -269,6 +364,8 @@ class Controller:
             "idle": not active,
             "_down_bytes": int(getattr(sample, "down_bytes", {}).get(pid, 0)),
             "_up_bytes": int(getattr(sample, "up_bytes", {}).get(pid, 0)),
+            "_udp_down_bytes": 0,
+            "_udp_up_bytes": 0,
             "_exe_totals": {},
         }
 
@@ -296,6 +393,22 @@ class Controller:
         previous_target_rate = target.get("down_bps", 0.0) + target.get("up_bps", 0.0)
         target["down_bps"] += row.get("down_bps", 0.0)
         target["up_bps"] += row.get("up_bps", 0.0)
+        target["udp_down_bps"] = float(target.get("udp_down_bps", 0.0) or 0.0) + float(
+            row.get("udp_down_bps", 0.0) or 0.0
+        )
+        target["udp_up_bps"] = float(target.get("udp_up_bps", 0.0) or 0.0) + float(
+            row.get("udp_up_bps", 0.0) or 0.0
+        )
+        target["udp_rate_here"] = bool(
+            target.get("udp_rate_here") or row.get("udp_rate_here")
+        )
+        target_coverage = str(target.get("udp_coverage") or "none")
+        row_coverage = str(row.get("udp_coverage") or "none")
+        if row_coverage != "none":
+            if target_coverage == "none":
+                target["udp_coverage"] = row_coverage
+            elif row_coverage == "partial":
+                target["udp_coverage"] = "partial"
         target["conns"] += int(row.get("conns", 0))
         target["tcp_sockets"] += int(row.get("tcp_sockets", 0))
         target["udp_sockets"] += int(row.get("udp_sockets", 0))
@@ -383,6 +496,13 @@ class Controller:
     # ---------- الإعدادات ----------
     def set_refresh_ms(self, ms: int) -> None:
         self.config.set("refresh_ms", int(ms))
+        self._sync_udp_cadence()
+
+    def set_udp_accounting(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        self.config.set("udp_accounting", "on" if enabled else "off")
+        self._sync_udp_cadence()
+        self.udp.set_enabled(enabled)
 
     def reset_totals(self) -> None:
         self.totals.reset()
@@ -401,6 +521,12 @@ class Controller:
 
     def usage_totals(self, month: str) -> tuple[int, int]:
         return self.usage.month_totals(month)
+
+    def usage_udp_totals(self, month: str) -> tuple[int, int]:
+        return self.usage.month_udp_totals(month)
+
+    def usage_scope(self, month: str) -> str:
+        return self.usage.month_scope(month)
 
     def reset_usage_month(self, month: str) -> None:
         self.usage.reset_month(month)
@@ -422,6 +548,7 @@ class Controller:
 
     def shutdown(self) -> None:
         try:
+            self.udp.close()
             self.totals.save()
             self.config.save()
             self.usage.close()

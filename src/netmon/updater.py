@@ -540,9 +540,11 @@ install -Dm755 "$TARGET/bin/network-monitor-helper" \
     /usr/libexec/network-monitor/network-monitor-helper || true
 install -Dm644 "$TARGET/data/org.networkmonitor.helper.policy" \
     /usr/share/polkit-1/actions/org.networkmonitor.helper.policy || true
-install -Dm644 "$TARGET/data/network-monitor.desktop" \
-    /usr/share/applications/network-monitor.desktop || true
-install -Dm644 "$TARGET/data/network-monitor.metainfo.xml" \
+install -Dm644 "$TARGET/data/com.networkmonitor.app.desktop" \
+    /usr/share/applications/com.networkmonitor.app.desktop || true
+install -Dm644 "$TARGET/data/com.networkmonitor.app.metainfo.xml" \
+    /usr/share/metainfo/com.networkmonitor.app.metainfo.xml || true
+rm -f /usr/share/applications/network-monitor.desktop \
     /usr/share/metainfo/network-monitor.metainfo.xml || true
 for SIZE in 64 128 256 512; do
     install -Dm644 "$TARGET/data/network-monitor-${SIZE}.png" \

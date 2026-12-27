@@ -11,7 +11,7 @@ The interface is available in English and Arabic and supports right-to-left
 layouts.}
 
 Name:           network-monitor
-Version:        1.1.0
+Version:        1.1.1
 Release:        1%{?dist}
 Summary:        Per-application network monitor with usage tracking and blocking
 License:        GPL-3.0-or-later
@@ -55,10 +55,12 @@ install -Dm755 bin/network-monitor-helper \
     %{buildroot}%{_libexecdir}/network-monitor/network-monitor-helper
 install -Dm644 data/org.networkmonitor.helper.policy \
     %{buildroot}%{_datadir}/polkit-1/actions/org.networkmonitor.helper.policy
-install -Dm644 data/network-monitor.desktop \
-    %{buildroot}%{_datadir}/applications/network-monitor.desktop
-install -Dm644 data/network-monitor.metainfo.xml \
-    %{buildroot}%{_datadir}/metainfo/network-monitor.metainfo.xml
+install -Dm644 data/com.networkmonitor.app.desktop \
+    %{buildroot}%{_datadir}/applications/com.networkmonitor.app.desktop
+install -Dm644 data/network-monitor-accounting.service \
+    %{buildroot}%{_unitdir}/network-monitor-accounting.service
+install -Dm644 data/com.networkmonitor.app.metainfo.xml \
+    %{buildroot}%{_datadir}/metainfo/com.networkmonitor.app.metainfo.xml
 install -Dm644 data/network-monitor.1 \
     %{buildroot}%{_mandir}/man1/network-monitor.1
 install -Dm644 data/network-monitor.svg \
@@ -72,12 +74,8 @@ install -Dm644 /dev/null \
 
 %check
 %pyproject_check_import netmon
-desktop-file-validate %{buildroot}%{_datadir}/applications/network-monitor.desktop
-if command -v appstream-util >/dev/null 2>&1; then
-    appstream-util validate-relax %{buildroot}%{_datadir}/metainfo/network-monitor.metainfo.xml
-else
-    appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/network-monitor.metainfo.xml || test $? -eq 3
-fi
+desktop-file-validate %{buildroot}%{_datadir}/applications/com.networkmonitor.app.desktop
+appstreamcli validate --no-net %{buildroot}%{_datadir}/metainfo/com.networkmonitor.app.metainfo.xml
 
 %post
 if command -v update-desktop-database >/dev/null 2>&1; then
@@ -85,6 +83,9 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q %{_datadir}/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 
 %postun
@@ -100,8 +101,9 @@ fi
 %doc README.md README_AR.md docs/SECURITY_TAB.md
 %{_bindir}/network-monitor
 %{_libexecdir}/network-monitor/network-monitor-helper
-%{_datadir}/applications/network-monitor.desktop
-%{_datadir}/metainfo/network-monitor.metainfo.xml
+%{_datadir}/applications/com.networkmonitor.app.desktop
+%{_unitdir}/network-monitor-accounting.service
+%{_datadir}/metainfo/com.networkmonitor.app.metainfo.xml
 %{_datadir}/polkit-1/actions/org.networkmonitor.helper.policy
 %{_datadir}/icons/hicolor/64x64/apps/network-monitor.png
 %{_datadir}/icons/hicolor/128x128/apps/network-monitor.png
@@ -112,6 +114,10 @@ fi
 %{_mandir}/man1/network-monitor.1*
 
 %changelog
+* Sun Dec 27 2026 Asem Shahen <asemshahen5@gmail.com> - 1.1.1-1
+- Update to the upstream 1.1.1 release
+- Add optional UDP/QUIC accounting service using cgroup v2 and nftables (no eBPF)
+- Install the accounting systemd unit disabled by default
 * Mon Nov 09 2026 Asem Shahen <asemshahen5@gmail.com> - 1.1.0-1
 - Update to the upstream 1.1.0 release
 - Add the Security & Threats tab with local and reputation-based checks

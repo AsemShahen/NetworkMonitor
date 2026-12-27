@@ -13,7 +13,7 @@
 - **الحزم:** `.deb` و`.rpm` وAppImage وأرشيف `/opt` اليدوي
 - **المستودع الموقّع:** <https://asemshahen.github.io/NetworkMonitor/>
 - **لقطات الشاشة:** معرض 1.1.0 المحدّث على
-  <https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية-في-110>
+  <https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية>
   (الرصد، الاستهلاك، الأمان، الحظر، الإعدادات، بالإنجليزية والعربية)
 - **حزمة مصدر مراجعة Fedora:**
   <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.0/network-monitor-1.1.0-1.fc45.src.rpm>
@@ -104,7 +104,7 @@ Network Monitor تطبيق لينكس محلي أولًا لمراقبة است�
 GitHub.
 
 الواجهة إنجليزية/عربية مع RTL، والترخيص GPL-3.0-or-later. اللقطات والتنزيل:
-<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية-في-110>
+<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية>
 
 ### r/Ubuntu
 
@@ -116,7 +116,7 @@ Netlink، ويحفظ الاستهلاك الشهري واليومي، ويضيف
 
 توجد حزمة `.deb` على GitHub Releases ومستودع APT موقّع على GitHub Pages.
 التعليمات ومعرض اللقطات المحدّث:
-<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية-في-110>
+<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية>
 
 ### r/Fedora
 
@@ -223,7 +223,7 @@ Network Monitor متاح كـ`.deb` وعبر مستودع APT موقّع. يضي
 SHA-256 للملفات، وحظر مؤكد لعناوين IP عبر nftables. ويعرض التطبيق أيضًا
 السرعات اللحظية لكل تطبيق والاستهلاك الشهري والتطبيقات المحظورة. اللقطات
 وتعليمات التثبيت:
-<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية-في-110>
+<https://github.com/AsemShahen/NetworkMonitor#جولة-بصرية>
 
 ## قائمة الإطلاق
 

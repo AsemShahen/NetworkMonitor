@@ -14,7 +14,7 @@ same text everywhere on the same day.
 - **Packages:** `.deb`, `.rpm`, AppImage, manual `/opt` tarball
 - **Repository:** <https://asemshahen.github.io/NetworkMonitor/> (signed APT/RPM repository)
 - **Screenshots:** refreshed 1.1.0 gallery at
-  <https://github.com/AsemShahen/NetworkMonitor#a-visual-tour-of-110>
+  <https://github.com/AsemShahen/NetworkMonitor#a-visual-tour>
   (live activity, usage, security, blocked apps, settings, English/Arabic)
 - **Fedora review artifact:**
   <https://github.com/AsemShahen/NetworkMonitor/releases/download/v1.1.0/network-monitor-1.1.0-1.fc45.src.rpm>
@@ -114,7 +114,7 @@ in-app updater for GitHub packages.
 
 The UI is English/Arabic with RTL, and the app is GPL-3.0-or-later. Screenshots
 and downloads:
-<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour-of-110>
+<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour>
 
 ### r/Ubuntu
 
@@ -127,7 +127,7 @@ confirmed nftables IP blocking.
 
 There is a `.deb` on GitHub Releases and a signed APT repository on GitHub
 Pages. Install instructions and the refreshed screenshot gallery:
-<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour-of-110>
+<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour>
 
 ### r/Fedora
 
@@ -243,7 +243,7 @@ Version 1.1.0 adds a Security & Threats tab with local heuristics, optional
 AbuseIPDB/VirusTotal checks, SHA-256 file checks, and confirmed nftables IP
 blocking. The app also shows live per-application speeds, monthly usage, and
 blocked apps. Screenshots and install instructions:
-<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour-of-110>
+<https://github.com/AsemShahen/NetworkMonitor#a-visual-tour>
 
 ## Checklist
 
